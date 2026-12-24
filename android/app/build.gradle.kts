@@ -37,11 +37,23 @@ android {
         versionName = flutter.versionName
     }
 
+    // The Play upload key: only tool/build-aab.sh sets these. Every other release build keeps the debug key, and the APKs
+    // from tool/build-apk.sh are re-signed afterwards with apksigner. The key itself never enters the repo.
+    val uploadStore = System.getenv("IBIRAPAY_UPLOAD_KEYSTORE")
+    signingConfigs {
+        if (uploadStore != null) {
+            create("upload") {
+                storeFile = file(uploadStore)
+                storePassword = System.getenv("IBIRAPAY_UPLOAD_PASS")
+                keyAlias = "upload"
+                keyPassword = System.getenv("IBIRAPAY_UPLOAD_PASS")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
             // Shrink + obfuscate the Kotlin/Java side (the Dart side is obfuscated separately, by
             // `flutter build apk --obfuscate` in tool/build-apk.sh). Every plugin here (flutter_secure_storage,
             // the Spark SDK bridge, path_provider...) ships its own consumer-rules.pro, so R8 keeps what each needs.

@@ -2,6 +2,7 @@ package com.ibirapay.wallet
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.os.Environment
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
@@ -35,6 +36,15 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+        // lib/privacy_link.dart: opens a page of our own site in the browser, and nothing else
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ibirapay/links").setMethodCallHandler { call, result ->
+            if (call.method != "openUrl") return@setMethodCallHandler result.notImplemented()
+            val url = call.arguments as? String
+            result.success(
+                url != null && url.startsWith("https://ibirapay.com/") &&
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.isSuccess,
+            )
         }
     }
 

@@ -1,0 +1,7 @@
+# Allowed signers of the IBIRAPAY Linux release (OpenSSH: ssh-keygen -Y verify, namespace ibirapay-release).
+# Format: <principal> namespaces="ibirapay-release" <key type> <base64 public key>
+#
+# The release key is a FIDO2 key (ed25519-sk) that lives on the owner's YubiKey: every signature needs the PIN and a touch.
+# Public key fingerprint: SHA256:JXVU0z6q+201/heBdGkxS1u2O3VIU216P5kpvlcII+I (ibirapay-linux-release).
+# While a non-comment line has the word PLACEHOLDER, tool/sign-linux-release.sh and tool/verify-linux-release.sh refuse to work.
+ibirapay-linux-release namespaces="ibirapay-release" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIM6EEdSKpJY700sSFH7i9V4Hl+LnzgQpHxOctX1pV3neAAAAFHNzaDppYmlyYXBheS1yZWxlYXNl

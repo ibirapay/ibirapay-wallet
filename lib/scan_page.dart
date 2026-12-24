@@ -1,6 +1,7 @@
 // QR scanner: CameraX (the Flutter `camera` plugin, androidx) for frames and zxing_lib (pure Dart, Apache-2.0) to read them.
 // No Google ML Kit and no Play Services: that is what lets the app into the official F-Droid.
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,9 @@ import 'package:zxing_lib/zxing.dart';
 
 import 'i18n.dart';
 import 'theme.dart';
+
+/// The `camera` plugin streams frames on Android only; on desktop the buttons are hidden and the address is pasted.
+final bool scanAvailable = Platform.isAndroid || Platform.isIOS;
 
 /// Reads a QR code from the luminance (Y) plane of a camera frame: `bytesPerRow` is the row stride, which can be wider
 /// than `width`. Returns the text, or null when the frame has no readable QR code (including a code the library

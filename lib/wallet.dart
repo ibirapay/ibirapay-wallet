@@ -12,13 +12,16 @@ const walletWordsKey = 'wallet.words';
 /// (or one that typed its own Spark seed) stores the words themselves.
 const sparkEntropyPrefix = 'entropy:';
 
-/// What ONE 12-word wallet gives the app: the Spark key, and the PUBLIC Polygon and Solana addresses. The USDT/USDC keys
-/// are derived to read the addresses and dropped; they are never stored.
+/// What ONE 12-word wallet gives the app: the Spark key, and the PUBLIC Polygon, Solana and Liquid addresses.
+/// The USDT/USDC keys are derived to read the addresses and dropped; they are never stored. The Liquid address is
+/// the same string the till shows and ops pins at DePix (docs/LIQUID-ADDRESS.md in ~/src/ibirapay-pdv) — the shop
+/// has ONE receiving address per rail, derived from the same words everywhere.
 class DerivedWallet {
-  const DerivedWallet({required this.sparkCredential, required this.polygon, required this.solana});
+  const DerivedWallet({required this.sparkCredential, required this.polygon, required this.solana, required this.liquid});
   final String sparkCredential;
   final String polygon;
   final String solana;
+  final String liquid;
 }
 
 Future<DerivedWallet> deriveWallet(List<String> words) async {
@@ -34,6 +37,7 @@ Future<DerivedWallet> deriveWallet(List<String> words) async {
       sparkCredential: '$sparkEntropyPrefix${_hex(spark)}',
       polygon: evm.address,
       solana: base58Encode(pub.bytes),
+      liquid: liquidAddress(seed), // m/84'/1776'/0'/0/0 + SLIP-0077: what DePix pays and the till shows
     );
   } finally {
     wipe(seed);

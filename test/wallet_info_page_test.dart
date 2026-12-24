@@ -72,7 +72,7 @@ void main() {
       MaterialApp(
         theme: appTheme(),
         home: WalletInfoPage(
-          wallet: const DerivedWallet(sparkCredential: 'c', polygon: '0xPOLY', solana: 'SOLADDR'),
+          wallet: const DerivedWallet(sparkCredential: 'c', polygon: '0xPOLY', solana: 'SOLADDR', liquid: 'lq1qqvxk052kf3qtkxmrakx50a9gc3smqad2ync54hzntjt980kfej9kkfe0247rp5h4yzmdftsahhw64uy8pzfe7cpg4fgykm7cv'),
           words: _words,
           version: 'v-test',
           lock: lock,
@@ -120,10 +120,16 @@ void main() {
       t.view.physicalSize = const Size(360, 800);
       await t.pump();
       expect(t.takeException(), isNull, reason: 'no overflow on the page');
-      expect(find.text(tr('info.title')), findsOneWidget);
-      expect(find.text(tr('info.addresses')), findsOneWidget);
-      expect(find.text(tr('info.words')), findsOneWidget);
-      expect(find.text(tr('info.risk')), findsOneWidget);
+      // the page is scrollable and only what is on screen is built: reveal each section, which also
+      // fit-tests the whole page, the three address panels included
+      // the page's own Scrollable: the first in the tree (the ListView's), before any nested ones
+      final pageScroll = find.byType(Scrollable).first;
+      for (final key in ['info.title', 'info.addresses', 'info.words', 'info.risk']) {
+        await t.scrollUntilVisible(find.text(tr(key)), 300, scrollable: pageScroll);
+        expect(find.text(tr(key)), findsOneWidget);
+      }
+      expect(t.takeException(), isNull, reason: 'no overflow anywhere on the page');
+      await t.scrollUntilVisible(find.text(tr('del.title')), 300, scrollable: pageScroll);
       await t.tap(find.text(tr('del.title')));
       await _settle(t);
       expect(t.takeException(), isNull, reason: 'no overflow on the delete screen');
@@ -131,6 +137,11 @@ void main() {
       expect(find.byType(TextField), findsOneWidget);
     });
   }
+
+  testWidgets('the Carteira page links to the privacy policy (Google Play requires it inside the app)', (t) async {
+    await pump(t);
+    expect(find.text(tr('privacy.link')), findsOneWidget);
+  });
 
   testWidgets('the 12 words are hidden, and showing them asks the PIN: wrong keeps them hidden, right shows them', (t) async {
     await pump(t);

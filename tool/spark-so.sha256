@@ -1,0 +1,7 @@
+# Provenance of the Spark native library (libbreez_sdk_spark_flutter.so) that release builds may bundle.
+# One line per reviewed build: <spark-sdk commit, 40 hex> <sha256 of the .so, 64 hex>
+# tool/build-linux.sh (release) refuses any .so whose sha256 is not listed here for the SDK commit pinned in pubspec.yaml.
+# To add a line: run tool/build-spark-linux.sh (it prints the line), then put it here in a reviewed PR. Never edit by hand
+# from an unreviewed build. Changing the SDK ref in pubspec.yaml needs a new line for the new commit.
+d2ca7cfc6a8efbd15328b05c3fb617e0f7e781ef 476bba9460e7511f183d27f5623a73a476993be8722274c6c1dc9966d30dc11d
+# d2ca7cfc: built twice with tool/build-spark-linux.sh (rust:1.95.0-bookworm pinned by digest), both runs gave this sha256, glibc symbols up to 2.34.

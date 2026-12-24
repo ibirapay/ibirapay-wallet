@@ -5,15 +5,20 @@ import 'package:breez_sdk_spark_flutter/breez_sdk_spark.dart' as breez;
 import 'package:flutter/material.dart';
 
 import 'app_lock.dart';
+import 'backup_crypto.dart' show Argon2Params;
 import 'delete_wallet_view.dart';
 import 'home_page.dart';
 import 'i18n.dart';
+import 'password_strength.dart';
+import 'password_view.dart';
 import 'pending_sends.dart';
 import 'pin.dart';
-import 'pin_pad.dart';
+import 'privacy_link.dart';
 import 'secret_store.dart';
+import 'seed_backup.dart' show captureBlockedHere;
 import 'spark.dart';
 import 'theme.dart';
+import 'vault.dart';
 import 'wallet.dart';
 import 'wallet_seed.dart';
 import 'wipe.dart';
@@ -47,7 +52,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   lang.value = await LangPrefs().load(); // the saved language, or the phone's, before the first frame
   final store = SecretStore();
-  final lock = AppLock(pins: PinStore(store))..attach();
+  // Desktop (Windows, Linux): a password, kept as an Argon2id hash with the same cost as the key that encrypts the words (a cheaper hash
+  // would be the easier thing to guess offline). Android: the PIN keypad.
+  final pins = passwordPlatform ? PinStore(store, params: Argon2Params.standard, policy: walletPasswordProblem) : PinStore(store);
+  final lock = AppLock(pins: pins, password: passwordPlatform, captureBlocked: captureBlockedHere)..attach();
   await lock.refresh(lockIfSet: true); // with a PIN, the lock is up before the first frame
   runApp(
     WalletApp(
@@ -68,8 +76,9 @@ Future<void> main() async {
 }
 
 class WalletApp extends StatelessWidget {
-  const WalletApp({super.key, required this.store, required this.lock, required this.ops, this.open = openWithSpark, this.home = homeWithSpark});
+  const WalletApp({super.key, required this.store, required this.lock, required this.ops, this.open = openWithSpark, this.home = homeWithSpark, this.vault = const Vault()});
   final SecretStore store;
+  final Vault vault;
   final AppLock lock;
   final WalletOps ops;
   final WalletOpener open;
@@ -82,15 +91,17 @@ class WalletApp extends StatelessWidget {
     builder: (context, child) => LockLayer(
       lock: lock,
       forgotBuilder: (context, back) => DeleteWalletView(ops: ops, onWiped: lock.walletWiped, onBack: back),
-      child: child!,
+      // desktop: the phone layout stays a centred column instead of stretching over the whole window
+      child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: child!)),
     ),
-    home: Gate(store: store, lock: lock, ops: ops, open: open, home: home),
+    home: Gate(store: store, lock: lock, ops: ops, open: open, home: home, vault: vault),
   );
 }
 
 class Gate extends StatefulWidget {
-  const Gate({super.key, required this.store, required this.lock, required this.ops, required this.open, required this.home});
+  const Gate({super.key, required this.store, required this.lock, required this.ops, required this.open, required this.home, required this.vault});
   final SecretStore store;
+  final Vault vault;
   final AppLock lock;
   final WalletOps ops;
   final WalletOpener open;
@@ -108,6 +119,9 @@ class _GateState extends State<Gate> {
   List<String>? _words;
   OpenedWallet? _opened;
   int _seenWipes = 0;
+
+  /// What the retry button does: open again, reread the words, or finish sealing them (the error screen shows while it is set).
+  Future<void> Function()? _again;
 
   @override
   void initState() {
@@ -133,6 +147,7 @@ class _GateState extends State<Gate> {
     setState(() {
       _opened = null;
       _words = null;
+      _again = null;
       _error = null;
       _restoring = false;
       _needPin = false;
@@ -143,10 +158,12 @@ class _GateState extends State<Gate> {
 
   Future<void> _load() async {
     await widget.lock.refresh();
+    String? credential;
     if (widget.lock.hasPin) {
       widget.lock.lockNow();
-      await widget.lock.whenUnlocked(); // the words are not even read before the PIN
+      credential = await widget.lock.unlockedWithCredential(); // the words are not even read before the PIN or password
     }
+    if (mounted) setState(() => _again = null);
     final saved = await widget.store.read(walletWordsKey);
     if (saved == null) {
       await widget.ops.clearLeftovers();
@@ -154,9 +171,26 @@ class _GateState extends State<Gate> {
       if (mounted) setState(() => _loading = false);
       return;
     }
-    final words = saved.split(' ');
-    if (!widget.lock.hasPin) {
-      // a wallet from before the PIN existed (or one whose PIN step was cut short): it gets its PIN before it opens
+    final password = widget.lock.password;
+    final sealed = password && isSealed(saved);
+    var words = saved.split(' ');
+    if (sealed) {
+      // never a plaintext fallback and never a delete: a value that does not open is shown as an error, and the lock screen still leads to the wipe
+      try {
+        words = await widget.vault.open(saved, credential ?? '');
+      } catch (e) {
+        if (mounted) {
+          setState(() {
+            _error = tr('pwd.cannotOpen', {'e': e});
+            _again = _load;
+            _loading = false;
+          });
+        }
+        return;
+      }
+    }
+    if (!widget.lock.hasPin || (password && !sealed)) {
+      // a wallet from before the PIN existed (or one whose PIN step was cut short, or on Windows one stored without a password): it gets its PIN before it opens
       if (mounted) {
         setState(() {
           _words = words;
@@ -186,6 +220,7 @@ class _GateState extends State<Gate> {
       if (mounted) {
         setState(() {
           _error = tr('main.connectFail', {'e': e});
+          _again = () => _open(words);
           _loading = false;
           _words = words;
         });
@@ -193,14 +228,30 @@ class _GateState extends State<Gate> {
     }
   }
 
-  Future<void> _pinSet() async {
+  /// The PIN or password was just stored. On Windows the words are sealed with the password and written now, never before.
+  Future<void> _pinSet(String? credential) async {
+    if (widget.lock.password) {
+      try {
+        await widget.store.write(walletWordsKey, await widget.vault.seal(_words!, credential ?? ''));
+      } catch (e) {
+        if (mounted) {
+          setState(() {
+            _error = tr('pwd.cannotSave', {'e': e});
+            _again = () => _pinSet(credential);
+            _needPin = false;
+            _loading = false;
+          });
+        }
+        return;
+      }
+    }
     await widget.lock.refresh();
     await _open(_words!);
   }
 
   Future<void> _create() async {
     final words = newMnemonic();
-    await widget.store.write(walletWordsKey, words.join(' '));
+    if (!widget.lock.password) await widget.store.write(walletWordsKey, words.join(' '));
     setState(() {
       _words = words;
       _needPin = true;
@@ -213,7 +264,7 @@ class _GateState extends State<Gate> {
       setState(() => _error = tr('main.badWords'));
       return;
     }
-    await widget.store.write(walletWordsKey, words.join(' '));
+    if (!widget.lock.password) await widget.store.write(walletWordsKey, words.join(' '));
     setState(() {
       _words = words;
       _needPin = true;
@@ -243,8 +294,8 @@ class _GateState extends State<Gate> {
                     ),
                   )
                 : _needPin
-                ? PinCreateView(store: widget.lock.pins, title: tr('pin.createWallet'), onDone: _pinSet)
-                : _words != null && _error != null
+                ? credentialCreate(password: widget.lock.password, store: widget.lock.pins, title: tr(widget.lock.password ? 'pwd.createWallet' : 'pin.createWallet'), onDone: _pinSet)
+                : _again != null && _error != null
                 ? _retry()
                 : _restoring
                 ? _restoreForm()
@@ -255,7 +306,17 @@ class _GateState extends State<Gate> {
     );
   }
 
-  Widget _welcome() => Column(
+  // fills the screen as before, and scrolls when the phone is short or its font is large: nothing is cut off
+  Widget _welcome() => LayoutBuilder(
+    builder: (context, box) => SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: box.maxHeight),
+        child: IntrinsicHeight(child: _welcomeColumn()),
+      ),
+    ),
+  );
+
+  Widget _welcomeColumn() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const Spacer(),
@@ -271,6 +332,7 @@ class _GateState extends State<Gate> {
       const SizedBox(height: 12),
       OutlineButton(label: tr('main.restoreWith'), onPressed: () => setState(() => _restoring = true)),
       const SizedBox(height: 16),
+      const Center(child: PrivacyLink()),
       Text(_versionLine, textAlign: TextAlign.center, style: const TextStyle(color: C.muted, fontSize: 11, fontFamily: monoFamily)),
     ],
   );
@@ -305,7 +367,7 @@ class _GateState extends State<Gate> {
       const SizedBox(height: 16),
       Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: C.textSec, fontSize: 13)),
       const SizedBox(height: 20),
-      GradientButton(label: tr('main.retry'), onPressed: () => _open(_words!)),
+      GradientButton(label: tr('main.retry'), onPressed: _again),
     ],
   );
 }

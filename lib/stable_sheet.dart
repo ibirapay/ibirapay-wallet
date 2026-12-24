@@ -6,25 +6,25 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'i18n.dart';
 import 'theme.dart';
 
-// Bitcoin's own brand orange, for its icon only (not a design default, see theme.dart).
-const _btcOrange = Color(0xFFF7931A);
-
 class StableReceive extends StatelessWidget {
   const StableReceive({super.key, required this.network, required this.address});
-  final String network; // 'Polygon' | 'Solana'
+  final String network; // 'Polygon' | 'Solana' | 'Liquid'
   final String address;
 
   @override
   Widget build(BuildContext context) {
-    final poly = network == 'Polygon';
+    final liquid = network == 'Liquid';
     return Column(
       children: [
-        SheetTitle(tr('ss.receiveTitle'), Icons.arrow_downward),
+        SheetTitle(liquid ? tr('ss.liquidReceiveTitle') : tr('ss.receiveTitle'), Icons.arrow_downward),
         const SizedBox(height: 14),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Image.asset('assets/icons/${poly ? 'polygon' : 'solana'}.png', width: 22, height: 22),
+            if (liquid)
+              Image.asset('assets/icons/liquid_lbtc.png', width: 22, height: 22)
+            else
+              Image.asset('assets/icons/${network == 'Polygon' ? 'polygon' : 'solana'}.png', width: 22, height: 22),
             const SizedBox(width: 8),
             Text(tr('ss.network', {'net': network}), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
           ],
@@ -49,9 +49,9 @@ class StableReceive extends StatelessWidget {
         const SizedBox(height: 14),
         Panel(
           child: Text(
-            poly
-                ? tr('ss.onlyOn', {'net': 'Polygon'})
-                : tr('ss.onlyOn', {'net': 'Solana'}),
+            liquid
+                ? tr('ss.liquidOnly')
+                : tr('ss.onlyOn', {'net': network}),
             style: const TextStyle(color: C.warn, fontSize: 13),
           ),
         ),
@@ -100,7 +100,8 @@ class _NetTile extends StatelessWidget {
   );
 }
 
-/// What Receber offers: Lightning, or one of the two stablecoin networks. Pops with 'ln', 'Polygon' or 'Solana'.
+/// What Receber offers: Lightning, one of the two stablecoin networks, or the Liquid rail. Pops with 'ln',
+/// 'Polygon', 'Solana' or 'Liquid' — the network name the StableReceive sheet expects, same case.
 class ReceiveChooser extends StatelessWidget {
   const ReceiveChooser({super.key});
   @override
@@ -108,9 +109,10 @@ class ReceiveChooser extends StatelessWidget {
     children: [
       SheetTitle(tr('recv.title'), Icons.arrow_downward),
       const SizedBox(height: 18),
-      _NetTile(const Icon(Icons.currency_bitcoin, color: _btcOrange, size: 30), 'Bitcoin', tr('ss.btcReceive'), () => Navigator.pop(context, 'ln')),
+      _NetTile(Image.asset('assets/icons/bitcoin.png', width: 30, height: 30), 'Bitcoin', tr('ss.btcReceive'), () => Navigator.pop(context, 'ln')),
       _NetTile(Image.asset('assets/icons/polygon.png', width: 30, height: 30), tr('ss.stableOn', {'net': 'Polygon'}), tr('ss.dollarAddress'), () => Navigator.pop(context, 'Polygon')),
       _NetTile(Image.asset('assets/icons/solana.png', width: 30, height: 30), tr('ss.stableOn', {'net': 'Solana'}), tr('ss.dollarAddress'), () => Navigator.pop(context, 'Solana')),
+      _NetTile(Image.asset('assets/icons/liquid_lbtc.png', width: 30, height: 30), tr('ss.liquidOn'), tr('ss.liquidAddress'), () => Navigator.pop(context, 'Liquid')),
     ],
   );
 }
@@ -123,7 +125,7 @@ class SendChooser extends StatelessWidget {
     children: [
       SheetTitle(tr('btn.send'), Icons.arrow_upward),
       const SizedBox(height: 18),
-      _NetTile(const Icon(Icons.currency_bitcoin, color: _btcOrange, size: 30), 'Bitcoin', tr('ss.btcSend'), () => Navigator.pop(context, 'ln')),
+      _NetTile(Image.asset('assets/icons/bitcoin.png', width: 30, height: 30), 'Bitcoin', tr('ss.btcSend'), () => Navigator.pop(context, 'ln')),
       _NetTile(Image.asset('assets/icons/polygon.png', width: 30, height: 30), tr('ss.stableOn', {'net': 'Polygon'}), tr('ss.gasPol'), () => Navigator.pop(context, 'Polygon')),
       _NetTile(Image.asset('assets/icons/solana.png', width: 30, height: 30), tr('ss.stableOn', {'net': 'Solana'}), tr('ss.feeSol'), () => Navigator.pop(context, 'Solana')),
     ],

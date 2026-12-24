@@ -88,9 +88,9 @@ class _ReceiveSheetState extends State<ReceiveSheet> {
   }
 
   Widget _modeSwitch() => SegmentedButton<bool>(
-    segments: const [
-      ButtonSegment(value: false, label: Text('Lightning'), icon: Icon(Icons.bolt)),
-      ButtonSegment(value: true, label: Text('Bitcoin'), icon: Icon(Icons.link)),
+    segments: [
+      const ButtonSegment(value: false, label: Text('Lightning'), icon: Icon(Icons.bolt)),
+      ButtonSegment(value: true, label: const Text('Bitcoin'), icon: Image.asset('assets/icons/bitcoin.png', width: 18, height: 18)),
     ],
     selected: {_onchain},
     onSelectionChanged: (v) => setState(() => _onchain = v.first),

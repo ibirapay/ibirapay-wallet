@@ -20,6 +20,15 @@ BigInt? onchainOnTheWay(List<breez.DepositInfo>? deposits) {
   return sum;
 }
 
+/// How many reads of 0 in a row, right after a positive one, are held before the 0 is believed.
+const zeroHoldReads = 3;
+
+/// The SDK leaves out the coins it holds for a payment while that payment settles or is released, so the total reads 0 for a
+/// while after a send (failed or done) or a receipt. A 0 straight after a positive read is HELD (the old number stays, marked as
+/// updating) for up to [zeroHoldReads] reads; a 0 that persists is a real 0 and is shown.
+bool shouldHoldZero({required int? shown, required int read, required int zeroReads}) =>
+    read == 0 && shown != null && shown > 0 && zeroReads < zeroHoldReads;
+
 class BtcBalance extends StatefulWidget {
   const BtcBalance({super.key, required this.sats, required this.syncing, required this.deposits});
   final int? sats;
@@ -73,10 +82,10 @@ class _BtcBalanceState extends State<BtcBalance> {
                 const SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Text('₿ ', style: TextStyle(fontSize: 30, color: C.textSec.withValues(alpha: .7), fontFamily: monoFamily)),
+                    Image.asset('assets/icons/bitcoin.png', width: 30, height: 30),
+                    const SizedBox(width: 8),
                     Text(
                       sats == null ? '...' : fmtSats(sats),
                       style: TextStyle(

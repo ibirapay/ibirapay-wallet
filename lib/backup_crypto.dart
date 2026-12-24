@@ -30,8 +30,9 @@ Future<String> encryptBackup(
   String password, {
   required String shopId,
   Argon2Params params = Argon2Params.standard,
+  String? Function(String) policy = passwordProblem, // the wallet's at-rest password has its own rule (password_strength.dart)
 }) async {
-  final problem = passwordProblem(password);
+  final problem = policy(password);
   if (problem != null) throw BackupError(problem);
   _checkParams(params);
   final random = Random.secure();

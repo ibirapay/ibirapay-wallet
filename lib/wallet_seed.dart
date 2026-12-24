@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:pointycastle/export.dart';
 
 import 'bip39_words.dart';
+import 'blech32.dart';
 
 class WalletError implements Exception {
   WalletError(this.message);
@@ -180,6 +181,209 @@ Uint8List sparkEntropy(Uint8List seed) {
   } finally {
     wipe(out);
   }
+}
+
+/// The wallet's Liquid receiving address — the SAME string the till shows in Banco and the one ops pins at DePix.
+/// The spec is docs/LIQUID-ADDRESS.md in ~/src/ibirapay-pdv; this is that spec, and the vector in
+/// test/wallet_seed_test.dart is the one that spec proved against our own elementsd (importblindingkey accepted the
+/// pair; a wrong key is refused with -5). m/84'/1776'/0'/0/0 stays pinned forever: till, wallet app and DePix must
+/// derive the same string, and the blech32 encoder is the byte-identical one from the till (lib/blech32.dart).
+/// The blinding key is the SLIP-0077 key of the script (owner 2026-11-20), NOT the spending key: the spending key
+/// stays the only thing that can move the money, while a viewing server can be handed the blinder alone.
+/// [blinder] is the SLIP-0077 private key of index 0's script: the send path blinds its own change output with it
+/// (liquid_send_flow.dart). Since app delta #4 it never travels to the gate (the gate opens outputs with the chain's
+/// registered master), and the app never shows it or stores it.
+({String address, String blinder}) liquidAccount(Uint8List seed) {
+  final program = _liquidProgram(seed);
+  final script = Uint8List(22)
+    ..[0] = 0x00
+    ..[1] = 0x14
+    ..setRange(2, 22, program);
+  final master = _slip77Master(seed);
+  try {
+    final blinder = _slip77Blinder(master, script);
+    try {
+      final scalar = _bytesToBigInt(blinder);
+      if (scalar == BigInt.zero || scalar >= _curve.n) throw WalletError('derivação SLIP-77 inválida');
+      final point = _curve.G * scalar;
+      return (address: blech32Encode('lq', 0, point!.getEncoded(true), program), blinder: _hexOf(blinder));
+    } finally {
+      wipe(blinder);
+    }
+  } finally {
+    wipe(master);
+  }
+}
+
+String _hexOf(Uint8List b) => b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+
+String liquidAddress(Uint8List seed) => liquidAccount(seed).address;
+
+/// The xpub of the Liquid ACCOUNT node m/84'/1776'/0' — what the gate's chain registry holds (it derives m/0/index
+/// from it). Public material only: it can see the scripts, never move the money.
+String liquidAccountXpub(Uint8List seed) => bip32Xpub(seed, const [0x80000054, 0x800006f0, 0x80000000]);
+
+/// An ECDSA signature by the Liquid ACCOUNT key (m/84'/1776'/0', the key of [liquidAccountXpub]) over the 32-byte
+/// [digest]: RFC 6979 (deterministic), low-S, strict DER, lowercase hex. It proves to the gate's /chain/register that
+/// we hold the xpub's PRIVATE key (anti-squatting), and is checked against the xpub's own key before it is returned.
+String liquidAccountSignDerHex(Uint8List seed, Uint8List digest) {
+  if (digest.length != 32) throw WalletError('digest inválido');
+  var node = _master(seed);
+  try {
+    for (final index in const [0x80000054, 0x800006f0, 0x80000000]) {
+      final next = _privateChild(node, index);
+      node.wipeSecrets();
+      node = next;
+    }
+    final d = _bytesToBigInt(node.privateKey);
+    final key = ECPrivateKey(d, _curve);
+    final sig = (ECDSASigner(null, HMac(SHA256Digest(), 64))..init(true, PrivateKeyParameter(key))).generateSignature(digest) as ECSignature;
+    final s = sig.s > (_curve.n >> 1) ? _curve.n - sig.s : sig.s;
+    final low = ECSignature(sig.r, s);
+    final ok = (ECDSASigner(null, HMac(SHA256Digest(), 64))..init(false, PublicKeyParameter(ECPublicKey(_curve.curve.decodePoint(node.publicKey), _curve))))
+        .verifySignature(digest, low);
+    if (!ok) throw WalletError('assinatura inválida');
+    Uint8List derInt(BigInt v) {
+      var b = _bigIntBytes(v, (v.bitLength + 7) ~/ 8);
+      if (b[0] & 0x80 != 0) b = Uint8List.fromList([0, ...b]);
+      return Uint8List.fromList([0x02, b.length, ...b]);
+    }
+
+    final body = [...derInt(low.r), ...derInt(low.s)];
+    return _hexOf(Uint8List.fromList([0x30, body.length, ...body]));
+  } finally {
+    node.wipeSecrets();
+  }
+}
+
+/// The SLIP-0077 master blinding key in lowercase hex (the gate's `mbk`). Whoever holds it can UNBLIND every
+/// output of the wallet (see amounts), not spend them: the gate receives it on /chain/register by owner decision.
+String slip77MasterHex(Uint8List seed) {
+  final m = _slip77Master(seed);
+  try {
+    return _hexOf(m);
+  } finally {
+    wipe(m);
+  }
+}
+
+/// hex(compressed_pubkey(33) || chain_code(32)) of an xpub: the KEY MATERIAL the gate's proofs and keys hash —
+/// encoding-independent, the same bytes `LiquidChain::key_material_hex` gives on the gate.
+String xpubKeyMaterialHex(String xpub) {
+  final node = _parseXpub(xpub);
+  try {
+    return '${_hexOf(node.publicKey)}${_hexOf(node.chainCode)}';
+  } finally {
+    node.wipeSecrets();
+  }
+}
+
+/// The receive address of external index [index] under the account xpub, blinded with the SLIP-0077 key of its
+/// own script under [mbkHex]: m/84'/1776'/0'/0/[index]. Index 0 is [liquidAddress] — the app's one receive address
+/// (app delta #5: derived here, never asked of the gate).
+String liquidAddressAt(String accountXpub, String mbkHex, int index) => liquidAccountAt(accountXpub, mbkHex, index).address;
+
+/// [liquidAddressAt] plus the SLIP-0077 blinder of that address's script, in lowercase hex. Like [liquidAccount]'s
+/// blinder: never stored, never shown, never sent. Index 0 is exactly [liquidAccount].
+({String address, String blinder}) liquidAccountAt(String accountXpub, String mbkHex, int index) {
+  if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(mbkHex)) throw WalletError('chave de blinding inválida');
+  var node = _parseXpub(accountXpub);
+  try {
+    for (final i in [0, index]) {
+      final next = _publicChild(node, i);
+      node.wipeSecrets();
+      node = next;
+    }
+    final program = RIPEMD160Digest().process(_sha256(node.publicKey));
+    final script = Uint8List(22)
+      ..[0] = 0x00
+      ..[1] = 0x14
+      ..setRange(2, 22, program);
+    final master = Uint8List.fromList([for (var i = 0; i < 64; i += 2) int.parse(mbkHex.substring(i, i + 2), radix: 16)]);
+    final blinder = _slip77Blinder(master, script);
+    try {
+      final scalar = _bytesToBigInt(blinder);
+      if (scalar == BigInt.zero || scalar >= _curve.n) throw WalletError('derivação SLIP-77 inválida');
+      return (address: blech32Encode('lq', 0, (_curve.G * scalar)!.getEncoded(true), program), blinder: _hexOf(blinder));
+    } finally {
+      wipe(blinder);
+      wipe(master);
+    }
+  } finally {
+    node.wipeSecrets();
+  }
+}
+
+/// The P2WPKH scriptPubKey behind [liquidAddress] — the plan's `script_pubkey` for every input
+/// (docs/LIQUID-SEND.md §6: v1 only spends coins sent to the receiving address itself). It is the
+/// same 0x00 0x14 + program bytes the blech32 string encodes, so the address and the plan can
+/// never disagree about what is being signed for.
+String liquidScriptPubKeyHex(Uint8List seed) => '0014${_hexOf(_liquidProgram(seed))}';
+
+/// The WIF of m/84'/1776'/0'/0/0 — the plan's `private_key`, one per input (§6). Prefix 0x80 is
+/// Liquid v1's WIF prefix AND the only prefix the crate's WifKey::from_wif accepted in the lab
+/// (the regtest `dumpprivkey` dumps are 0x80 too); 0x01 marks the compressed key, which is what
+/// the P2WPKH program commits to. A String cannot be wiped: keep it only as long as the plan needs it.
+String liquidPrivateKeyWif(Uint8List seed) {
+  var node = _master(seed);
+  try {
+    for (final index in const [0x80000054, 0x800006f0, 0x80000000, 0, 0]) {
+      final next = _privateChild(node, index);
+      node.wipeSecrets();
+      node = next;
+    }
+    final payload = Uint8List(34)
+      ..[0] = 0x80
+      ..setRange(1, 33, node.privateKey)
+      ..[33] = 0x01;
+    try {
+      return _base58CheckEncode(payload);
+    } finally {
+      wipe(payload);
+    }
+  } finally {
+    node.wipeSecrets();
+  }
+}
+
+/// HASH160 of the m/84'/1776'/0'/0/0 key: the P2WPKH witness program, unchanged by the 11-20 blinder switch.
+Uint8List _liquidProgram(Uint8List seed) {
+  var node = _master(seed);
+  try {
+    for (final index in const [0x80000054, 0x800006f0, 0x80000000, 0, 0]) {
+      final next = _privateChild(node, index);
+      node.wipeSecrets();
+      node = next;
+    }
+    final pub = node.publicKey;
+    return RIPEMD160Digest().process(_sha256(pub));
+  } finally {
+    node.wipeSecrets();
+  }
+}
+
+/// SLIP-0077 master blinding key, verbatim from the spec: an SLIP-0021 node under the label "SLIP-0077", under a
+/// root keyed by "Symmetric key seed". The seed is the BIP-39 seed — same 12 words as every other rail.
+Uint8List _slip77Master(Uint8List seed) {
+  final root = _hmacSha512(Uint8List.fromList(utf8.encode('Symmetric key seed')), seed);
+  try {
+    final node = _hmacSha512(Uint8List.sublistView(root, 0, 32), Uint8List.fromList([0, ...utf8.encode('SLIP-0077')]));
+    try {
+      return Uint8List.fromList(Uint8List.sublistView(node, 32));
+    } finally {
+      wipe(node);
+    }
+  } finally {
+    wipe(root);
+  }
+}
+
+/// SLIP-0077: blinding_private_key = HMAC-SHA256(key=master, msg=scriptPubKey). The 32-byte scalar must be below the
+/// curve order or the derivation FAILS (~1 in 2^32 per script): we raise, never retry — the words are what gets
+/// questioned, not the address.
+Uint8List _slip77Blinder(Uint8List master, Uint8List scriptPubKey) {
+  final hmac = HMac(SHA256Digest(), 64)..init(KeyParameter(master));
+  return hmac.process(scriptPubKey);
 }
 
 String evmAddressFromXpub(String xpub, int index) {

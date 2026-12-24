@@ -1,0 +1,46 @@
+﻿IBIRAPAY Carteira para Windows (64 bits)
+========================================
+
+Carteira IBIRAPAY para computador: Bitcoin pela Lightning, USDT e USDC. Você guarda as chaves. Não precisa de administrador e não instala nada fora da sua conta de usuário.
+
+ANOTE AS 12 PALAVRAS. Elas são a única forma de recuperar a carteira se o computador for perdido, formatado ou se você esquecer a senha. Desinstalar o programa não apaga a carteira (os dados ficam em %APPDATA%\IBIRAPAY\IBIRAPAY Carteira).
+
+SENHA DA CARTEIRA
+  No primeiro uso você cria uma senha de no mínimo 12 caracteres e difícil de adivinhar (4 ou 5 palavras ao acaso, ou uma
+  mistura longa de letras, números e símbolos). O app recusa senhas curtas ou previsíveis, como "password1234" ou "qwerty".
+  Por quê: a senha cifra as 12 palavras no disco, para que outros programas do seu usuário do Windows não as leiam. Quem
+  copiasse esse arquivo poderia tentar milhões de senhas por segundo no próprio computador, sem limite de tentativas, então
+  só uma senha longa e imprevisível protege de verdade. Ela é pedida para abrir, enviar, ver as 12 palavras e apagar a carteira.
+  A senha NÃO pode ser recuperada. Se você a esquecer, use "Esqueci a senha" (apaga a carteira deste computador) e restaure
+  com as 12 palavras. Por isso as 12 palavras no papel são a única recuperação.
+  Os dados ficam num único arquivo protegido pelo Windows. Se o computador desligar no exato momento em que o app grava a
+  senha ou um envio, esse arquivo pode se corromper e a carteira local se perder: de novo, só as 12 palavras recuperam.
+  Programas que já estejam lendo a memória ou o teclado do seu computador enquanto você usa a carteira não são barrados por nenhuma senha.
+  O app calcula uma nota de força, mas nenhuma nota é perfeita: frases famosas ou padrões repetidos podem passar. Prefira palavras ao acaso
+  (o app não as gera ainda). Um programa que já rode na sua conta do Windows também pode trocar o arquivo de verificação da senha: proteger o
+  computador contra programas maliciosos continua sendo necessário.
+
+ESTE PROGRAMA NÃO É ASSINADO DIGITALMENTE
+  O Windows (SmartScreen) mostra um aviso na primeira vez, porque o IBIRAPAY ainda não comprou um certificado de assinatura.
+  Isso não quer dizer que o arquivo está infectado: quer dizer que o Windows não conhece este editor. Confira o arquivo
+  antes (veja CONFERIR O DOWNLOAD (recomendado: o arquivo não tem assinatura do Windows)
+  O SHA256SUMS sozinho não prova nada: quem trocasse o instalador trocaria o SHA256SUMS junto. Por isso ele vem assinado
+  (SHA256SUMS.sig) com a chave de publicação do IBIRAPAY, a mesma do IBIRAPAY PDV. Baixe os dois arquivos
+  (SHA256SUMS e SHA256SUMS.sig) para a pasta do instalador. O Windows 10/11 traz o ssh-keygen (se faltar: Configurações >
+  Aplicativos > Recursos opcionais > Cliente OpenSSH).
+
+  (O passo 3 usa o comando ssh-keygen -Y, que existe no Windows 10 22H2 e no Windows 11. Se ele não reconhecer o -Y, atualize o Windows.)
+
+  1. Salve esta linha, sozinha, num arquivo chamado ibirapay.pub (pasta do download):
+       sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIM6EEdSKpJY700sSFH7i9V4Hl+LnzgQpHxOctX1pV3neAAAAFHNzaDppYmlyYXBheS1yZWxlYXNl
+  2. Confira que a chave é a do IBIRAPAY: o resultado do comando abaixo tem de ser IGUAL ao que está em ibirapay.com/baixar e em
+     github.com/ibirapay (repositório do IBIRAPAY), fontes diferentes do servidor onde você baixou:
+       ssh-keygen -l -f ibirapay.pub
+     Impressão digital esperada: SHA256:JXVU0z6q+201/heBdGkxS1u2O3VIU216P5kpvlcII+I
+  3. Crie o arquivo assinantes.txt com UMA linha: ibirapay-linux-release namespaces="ibirapay-release" e, depois de um espaço,
+     a linha do passo 1. Então rode (no cmd, não no PowerShell):
+       ssh-keygen -Y verify -f assinantes.txt -I ibirapay-linux-release -n ibirapay-release -s SHA256SUMS.sig < SHA256SUMS
+     Tem de responder: Good "ibirapay-release" signature for ibirapay-linux-release.
+  4. Só então compare o arquivo com o SHA256SUMS. No PowerShell, na pasta do download:
+       Get-FileHash .\ibirapay-wallet-...-windows-x64-setup.exe -Algorithm SHA256
+     O valor tem de ser igual ao da linha desse arquivo no SHA256SUMS. Se algum passo falhar, não abra o arquivo.

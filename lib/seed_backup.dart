@@ -82,4 +82,13 @@ Future<List<File>> listWalletBackups(Directory dir) async {
 Future<Uint8List?> pickBackupFile() => _channel.invokeMethod<Uint8List>('pick');
 
 /// No screenshot, screen recording or recents thumbnail while the words are on screen.
-Future<void> secureScreen(bool on) => _channel.invokeMethod<void>('secure', on);
+// Android: FLAG_SECURE (MainActivity). Windows: SetWindowDisplayAffinity (windows/runner/flutter_window.cpp). Linux has no such API
+// (X11 lets any client capture the screen, Wayland has no per-window block): the call succeeds as a no-op and [captureBlockedHere] is
+// false, so the words screen says so in a warning. Any other platform throws and the words are never shown (SecureHolds treats a throw as
+// "not protected").
+final bool captureBlockedHere = Platform.isAndroid || Platform.isWindows;
+Future<void> secureScreen(bool on) async {
+  if (Platform.isLinux) return;
+  if (!captureBlockedHere) throw UnsupportedError('no screen-capture protection on this platform');
+  await _channel.invokeMethod<void>('secure', on);
+}

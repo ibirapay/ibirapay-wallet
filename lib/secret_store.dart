@@ -1,5 +1,5 @@
 // Shop secrets (MP token, LND cert and macaroon, relay key) stay out of the DB. Android: the Keystore through
-// flutter_secure_storage. Elsewhere: one file per secret in the app-support dir, mode 0600.
+// flutter_secure_storage; Windows: DPAPI through the same plugin (tied to the Windows user). Elsewhere: one file per secret, mode 0600.
 import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -35,7 +35,7 @@ class SecretStore {
   final Directory? _dir;
   static const _keystore = FlutterSecureStorage();
 
-  bool get _useKeystore => _dir == null && Platform.isAndroid;
+  bool get _useKeystore => _dir == null && (Platform.isAndroid || Platform.isWindows);
 
   Future<File> _file(String name) async {
     final d = _dir ?? Directory('${(await getApplicationSupportDirectory()).path}/secrets');
@@ -52,9 +52,21 @@ class SecretStore {
   Future<void> write(String name, String value) async {
     if (_useKeystore) return _keystore.write(key: name, value: value);
     final f = await _file(name);
-    // ponytail: no Dart API sets file modes, so the 0600 file is made by install(1) before the secret is written
-    if (!await f.exists()) await Process.run('install', ['-m', '600', '/dev/null', f.path]);
-    await f.writeAsString(value, flush: true);
+    // Atomic: the new value goes to a 0600 temp file beside it and is renamed over the old one, so a crash or a full disk during the
+    // write leaves the old file whole (an in-place truncate could leave a half-written wallet.words or password record).
+    // ponytail: no Dart API sets file modes, so install(1) makes the 0600 temp file; the folder itself is not fsynced (no Dart API), the
+    // rename is atomic but its durability on a power cut is the filesystem's.
+    final tmp = File('${f.path}.tmp');
+    if (await tmp.exists()) await tmp.delete();
+    final made = await Process.run('install', ['-m', '600', '/dev/null', tmp.path]);
+    if (made.exitCode != 0) throw FileSystemException('could not create the temporary secret file', tmp.path);
+    try {
+      await tmp.writeAsString(value, flush: true);
+      await tmp.rename(f.path);
+    } catch (_) {
+      if (await tmp.exists()) await tmp.delete();
+      rethrow;
+    }
   }
 
   Future<void> delete(String name) async {

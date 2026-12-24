@@ -97,7 +97,10 @@ class GradientButton extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (icon != null) ...[Icon(icon, size: 20, color: Colors.black), const SizedBox(width: 8)],
-                  Text(label, style: const TextStyle(color: Colors.black, fontSize: 15, fontWeight: FontWeight.w600)),
+                  // Flexible: with a large font the label wraps instead of running off the button
+                  Flexible(
+                    child: Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black, fontSize: 15, fontWeight: FontWeight.w600)),
+                  ),
                 ],
               ),
             ),
@@ -146,29 +149,37 @@ class Panel extends StatelessWidget {
 }
 
 class RowKV extends StatelessWidget {
-  const RowKV(this.k, this.v, {super.key, this.strong = false});
+  const RowKV(this.k, this.v, {super.key, this.strong = false, this.wrap = false});
   final String k;
   final String v;
   final bool strong;
+
+  /// A long value (an address) wraps and keeps a gap from its key. An amount never wraps: it would split at its digits.
+  final bool wrap;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(k, style: const TextStyle(color: C.textSec, fontSize: 14)),
-        Text(
-          v,
-          style: TextStyle(
-            fontFamily: monoFamily,
-            fontSize: 14,
-            fontWeight: strong ? FontWeight.w700 : FontWeight.w400,
-            color: strong ? C.primaryLight : Colors.white,
-          ),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final value = Text(
+      v,
+      textAlign: TextAlign.end,
+      style: TextStyle(
+        fontFamily: monoFamily,
+        fontSize: 14,
+        fontWeight: strong ? FontWeight.w700 : FontWeight.w400,
+        color: strong ? C.primaryLight : Colors.white,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(k, style: const TextStyle(color: C.textSec, fontSize: 14)),
+          const SizedBox(width: 12),
+          wrap ? Flexible(child: value) : value,
+        ],
+      ),
+    );
+  }
 }
 
 /// Bottom sheet: 24 px top corners, handle, keyboard-aware.

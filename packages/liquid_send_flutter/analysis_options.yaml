@@ -1,0 +1,6 @@
+# The vendored cargokit/ build tool is upstream Dart with its own settings — not our code to lint.
+analyzer:
+  exclude:
+    - cargokit/**
+    - build/**
+    - android/**

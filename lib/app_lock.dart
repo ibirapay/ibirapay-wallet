@@ -1,12 +1,13 @@
 // When the wallet is locked. It locks at start, and again when the app comes back after more than [awayFor]; while the app is not in the
 // foreground the screen is marked secure so the recents thumbnail is blank. Sensitive actions ask the PIN again through [confirm].
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 
 import 'i18n.dart';
+import 'password_view.dart';
 import 'pin.dart';
-import 'pin_pad.dart';
 import 'seed_backup.dart' show secureScreen;
 import 'theme.dart';
 
@@ -52,11 +53,26 @@ class SecureHolds {
   }
 }
 
+/// Desktop (Windows and Linux): a password that seals the words replaces the PIN keypad. Android keeps the PIN and the Keystore.
+final bool passwordPlatform = Platform.isWindows || Platform.isLinux;
+
 class AppLock extends ChangeNotifier with WidgetsBindingObserver {
-  AppLock({required this.pins, DateTime Function()? now, Future<void> Function(bool)? secure, this.awayFor = const Duration(seconds: 30)})
+  /// [password] and [captureBlocked] default to the PIN keypad and a blocked screen capture (what Android has); `main()` passes the
+  /// platform's real values, so a test on the Linux host gets the Android behaviour unless it asks for another.
+  AppLock({required this.pins, DateTime Function()? now, Future<void> Function(bool)? secure, this.awayFor = const Duration(seconds: 30), this.password = false, bool? captureBlocked})
     : _now = now ?? DateTime.now,
-      secure = SecureHolds(secure ?? secureScreen);
+      secure = SecureHolds(secure ?? secureScreen),
+      captureBlocked = captureBlocked ?? true;
   final PinStore pins;
+
+  /// Desktop: the lock asks a password (which also decrypts the words, see vault.dart) instead of the PIN keypad.
+  final bool password;
+
+  /// False on Linux: the system cannot keep a window out of screenshots and recordings, so the words screen warns before showing them.
+  final bool captureBlocked;
+
+  /// A text of the lock in the language of [password]: [pinKey] is the PIN wording, `pwd.<pinKey>` the password one.
+  String why(String pinKey) => tr(password ? 'pwd.$pinKey' : pinKey);
   final Duration awayFor;
   final DateTime Function() _now;
 
@@ -70,6 +86,8 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   int wipes = 0;
   DateTime? _pausedAt;
   Completer<void>? _waiter;
+  bool _wantCredential = false;
+  String? _credential;
 
   bool get locked => _locked;
   bool get hasPin => _hasPin;
@@ -90,8 +108,9 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  void unlock() {
+  void unlock([String? credential]) {
     if (!_locked) return;
+    if (_wantCredential) _credential = credential; // only a cold start asks for it; a later unlock keeps nothing
     _locked = false;
     _waiter?.complete();
     _waiter = null;
@@ -102,6 +121,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   /// The wallet was just deleted from this device: no PIN, no lock, and whoever watches [wipes] starts over.
   void walletWiped() {
     _hasPin = false;
+    _credential = null;
     wipes++;
     if (_locked) {
       _locked = false;
@@ -110,6 +130,18 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     }
     secure.release('away');
     notifyListeners();
+  }
+
+  /// Cold start: completes once unlocked, with the password that unlocked it (null with a PIN), and forgets it at once.
+  Future<String?> unlockedWithCredential() async {
+    _wantCredential = true;
+    try {
+      await whenUnlocked();
+      return _credential;
+    } finally {
+      _wantCredential = false;
+      _credential = null;
+    }
   }
 
   /// Completes once the wallet is unlocked (at once when it is not locked).
@@ -142,15 +174,16 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     if (!await pins.has()) return false;
     if (!context.mounted) return false;
     final ok = await Navigator.of(context, rootNavigator: true).push<bool>(
-      MaterialPageRoute(fullscreenDialog: true, builder: (_) => _ConfirmPage(pins: pins, reason: reason, now: _now, onDead: lockNow)),
+      MaterialPageRoute(fullscreenDialog: true, builder: (_) => _ConfirmPage(pins: pins, password: password, reason: reason, now: _now, onDead: lockNow)),
     );
     return ok ?? false;
   }
 }
 
 class _ConfirmPage extends StatelessWidget {
-  const _ConfirmPage({required this.pins, required this.reason, required this.now, required this.onDead});
+  const _ConfirmPage({required this.pins, required this.password, required this.reason, required this.now, required this.onDead});
   final PinStore pins;
+  final bool password;
   final String? reason;
   final DateTime Function() now;
 
@@ -161,11 +194,12 @@ class _ConfirmPage extends StatelessWidget {
     appBar: AppBar(backgroundColor: C.surface, leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context, false))),
     body: Backdrop(
       child: SafeArea(
-        child: PinVerifyView(
+        child: credentialVerify(
+          password: password,
           store: pins,
           subtitle: reason,
           now: now,
-          onVerified: () => Navigator.pop(context, true),
+          onVerified: (_) => Navigator.pop(context, true),
           onExhausted: () {
             Navigator.pop(context, false);
             onDead();
@@ -208,8 +242,8 @@ class _LockLayerState extends State<LockLayer> {
             ? widget.forgotBuilder(context, () => _setForgot(false))
             : Column(
                 children: [
-                  Expanded(child: PinVerifyView(store: widget.lock.pins, now: widget.lock._now, onVerified: widget.lock.unlock)),
-                  TextButton(onPressed: () => _setForgot(true), child: Text(tr('pin.forgot'), style: const TextStyle(color: C.muted))),
+                  Expanded(child: credentialVerify(password: widget.lock.password, store: widget.lock.pins, now: widget.lock._now, onVerified: widget.lock.unlock)),
+                  TextButton(onPressed: () => _setForgot(true), child: Text(tr(widget.lock.password ? 'pwd.forgot' : 'pin.forgot'), style: const TextStyle(color: C.muted))),
                   const SizedBox(height: 8),
                 ],
               ),

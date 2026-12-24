@@ -8,6 +8,7 @@ import 'chain_balances.dart' show rpcRoute;
 import 'spark.dart' show sparkRoute;
 import 'delete_wallet_view.dart';
 import 'i18n.dart';
+import 'privacy_link.dart';
 import 'theme.dart';
 import 'wallet.dart';
 import 'wipe.dart';
@@ -64,7 +65,7 @@ class _WalletInfoPageState extends State<WalletInfoPage> {
 
   Future<void> _toggle() async {
     // showing the words asks the PIN; hiding them does not
-    if (!_show && !await widget.lock.confirm(context, reason: tr('info.confirmWords'))) return;
+    if (!_show && !await widget.lock.confirm(context, reason: widget.lock.why('info.confirmWords'))) return;
     if (!mounted) return;
     if (_show) {
       _hide();
@@ -118,7 +119,7 @@ class _WalletInfoPageState extends State<WalletInfoPage> {
               ops: widget.ops,
               balances: widget.balanceLines,
               onBack: () => Navigator.pop(ctx),
-              confirmPin: () => widget.lock.confirm(ctx, reason: tr('info.confirmDelete')),
+              confirmPin: () => widget.lock.confirm(ctx, reason: widget.lock.why('info.confirmDelete')),
               onWiped: widget.lock.walletWiped, // the Gate goes back to the welcome screen and clears the pages above it
             ),
           ),
@@ -150,12 +151,21 @@ class _WalletInfoPageState extends State<WalletInfoPage> {
           const SizedBox(height: 10),
           _addr('Polygon', widget.wallet.polygon),
           _addr('Solana', widget.wallet.solana),
+          _addr('Liquid', widget.wallet.liquid),
           const SizedBox(height: 12),
           Text(tr('info.words'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: .5, color: C.muted)),
           const SizedBox(height: 10),
           Panel(
             child: Column(
               children: [
+                if (_show && !widget.lock.captureBlocked)
+                  Container(
+                    key: const Key('no-capture-warning'),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: C.warn.withValues(alpha: .15), border: Border.all(color: C.warn), borderRadius: BorderRadius.circular(8)),
+                    child: Text(tr('info.noCaptureBlock'), style: const TextStyle(color: C.warn, fontSize: 13)),
+                  ),
                 if (_show)
                   Wrap(
                     spacing: 8,
@@ -206,6 +216,7 @@ class _WalletInfoPageState extends State<WalletInfoPage> {
                     ),
                   ),
           ),
+          const Align(alignment: Alignment.centerLeft, child: PrivacyLink()),
           Text(widget.version, style: const TextStyle(color: C.muted, fontSize: 12, fontFamily: monoFamily)),
         ],
       ),

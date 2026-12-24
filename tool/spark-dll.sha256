@@ -1,0 +1,7 @@
+# Provenance of the Spark native library (breez_sdk_spark_flutter.dll, Windows x64) that release builds bundle.
+# One line per reviewed build: <spark-sdk commit, 40 hex> <sha256 of the .dll, 64 hex>
+# tool\build-windows.ps1 (release) refuses any DLL whose sha256 is not listed here for the SDK commit pinned in pubspec.yaml.
+# To add a line: run tool\build-spark-windows.ps1 (it prints the line), then put it here in a reviewed PR. Never edit by hand
+# from an unreviewed build. Changing the SDK ref in pubspec.yaml needs a new line for the new commit.
+d2ca7cfc6a8efbd15328b05c3fb617e0f7e781ef 04564575ef25b6bbeae3ba869de23f65413ad45b8ecef6665e18a50dd80ccdfc
+# d2ca7cfc: built once in the Windows VM (tool\build-spark-windows.ps1, MSVC 14.44, Rust 1.95.0); not yet rebuilt to check it is bit-for-bit reproducible.

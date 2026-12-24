@@ -1,5 +1,6 @@
 // The wallet PIN: 4 to 8 digits, kept only as an Argon2id hash. Wrong tries earn waits that grow and are stored, so closing the app
 // does not reset them. A PIN record that cannot be read is an error, never "no PIN": an unreadable lock must not open the wallet.
+// ignore_for_file: prefer_initializing_formals
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -74,12 +75,16 @@ class PinExhausted extends PinResult {
 typedef PinHash = Future<List<int>> Function(String pin, Uint8List salt, Argon2Params params);
 
 class PinStore {
-  // ignore: prefer_initializing_formals
-  PinStore(this._store, {Argon2Params params = pinParams, DateTime Function()? now, PinHash? hash}) : _params = params, _now = now ?? DateTime.now, _hashWith = hash;
+  PinStore(this._store, {Argon2Params params = pinParams, DateTime Function()? now, PinHash? hash, String? Function(String)? policy})
+    : _params = params,
+      _now = now ?? DateTime.now,
+      _hashWith = hash,
+      _policy = policy ?? pinProblem;
   final SecretStore _store;
   final Argon2Params _params;
   final DateTime Function() _now;
   final PinHash? _hashWith;
+  final String? Function(String) _policy; // pinProblem, or walletPasswordProblem on Windows
 
   static const _recordKey = 'pin.v1';
   static const _failsKey = 'pin.fails';
@@ -107,7 +112,7 @@ class PinStore {
 
   /// Sets (or replaces) the PIN and clears the failure count. Throws [ArgumentError] with the reason when the PIN is not acceptable.
   Future<void> set(String pin) => _locked(() async {
-    final problem = pinProblem(pin);
+    final problem = _policy(pin);
     if (problem != null) throw ArgumentError(problem);
     final r = Random.secure();
     final salt = Uint8List.fromList(List.generate(16, (_) => r.nextInt(256)));

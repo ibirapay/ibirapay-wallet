@@ -13,6 +13,7 @@ Future<void> _pump(WidgetTester t, {int? sats, List<breez.DepositInfo>? deposits
 String _text(WidgetTester t, String key) => t.widget<Text>(find.byKey(Key(key))).data!;
 
 void main() {
+  holdZeroTests();
   test('onchainOnTheWay sums the deposits, none is zero, and an unread list is unknown, never zero', () {
     expect(onchainOnTheWay([_dep(1000), _dep(250)]), BigInt.from(1250));
     expect(onchainOnTheWay(const []), BigInt.zero);
@@ -60,5 +61,16 @@ void main() {
     await t.tap(find.byKey(const Key('btc-balance')));
     await t.pump();
     expect(_text(t, 'btc-available'), '...');
+  });
+}
+
+void holdZeroTests() {
+  test('a 0 right after a positive read is held for three reads, then believed; a first read or a real change is never held', () {
+    expect(shouldHoldZero(shown: 122401, read: 0, zeroReads: 0), isTrue);
+    expect(shouldHoldZero(shown: 122401, read: 0, zeroReads: 2), isTrue);
+    expect(shouldHoldZero(shown: 122401, read: 0, zeroReads: 3), isFalse); // it stayed 0: it is 0
+    expect(shouldHoldZero(shown: null, read: 0, zeroReads: 0), isFalse); // never read: nothing to hold
+    expect(shouldHoldZero(shown: 0, read: 0, zeroReads: 0), isFalse); // it was already 0
+    expect(shouldHoldZero(shown: 122401, read: 16557, zeroReads: 0), isFalse); // a lower number is a number
   });
 }

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'i18n.dart';
 import 'scan_page.dart';
-export 'scan_page.dart' show ScanPage;
+export 'scan_page.dart' show ScanPage, scanAvailable;
 
 import 'limits.dart';
 import 'onchain.dart';
@@ -302,6 +302,7 @@ class _SendSheetState extends State<SendSheet> {
   }
 
   Future<void> _prepareOnchain(String address, int sats, {String? key}) async {
+    if (key == null) _resumed = false; // a fresh key is never a retry of an earlier attempt
     final bad = satsError(sats);
     if (bad != null) throw bad;
     final prep = await widget.sdk.prepareSendPayment(
@@ -346,7 +347,7 @@ class _SendSheetState extends State<SendSheet> {
           // Refused before anything went out: a plain failure. On a RETRY that only proves THIS call did not start, not the earlier
           // attempt under the same key (it may have been committed without the SDK saving it), so the record stays.
           if (!_resumed) await _forget();
-          rethrow;
+          throw onchainRefusal(e, resumed: _resumed);
         }
         // The SDK can throw after the provider accepted the exit: the outcome is unknown, never "failed". The record stays.
         throw UnconfirmedSend('$e');
@@ -442,7 +443,9 @@ class _SendSheetState extends State<SendSheet> {
       _detail = e.detail;
     } catch (e) {
       _ok = false;
-      _result = '$e';
+      final f = sendFailure(e, redeem: _verb == 'resgatar');
+      _result = f.$1;
+      _detail = f.$2;
     }
     if (mounted) setState(() => _step = _Step.done);
   }
@@ -469,8 +472,10 @@ class _SendSheetState extends State<SendSheet> {
             Row(
               children: [
                 Expanded(child: OutlineButton(label: tr('common.paste'), icon: Icons.content_paste, onPressed: _paste)),
-                const SizedBox(width: 10),
-                Expanded(child: OutlineButton(label: tr('common.scan'), icon: Icons.qr_code_scanner, onPressed: _scan)),
+                if (scanAvailable) ...[
+                  const SizedBox(width: 10),
+                  Expanded(child: OutlineButton(label: tr('common.scan'), icon: Icons.qr_code_scanner, onPressed: _scan)),
+                ],
               ],
             ),
             if (_error != null) _Err(_error!),
@@ -550,7 +555,7 @@ class _SendSheetState extends State<SendSheet> {
                       ],
                     )
                   else
-                    RowKV(resgate ? tr('send.voucher') : tr('common.to'), _dest),
+                    RowKV(resgate ? tr('send.voucher') : tr('common.to'), _dest, wrap: true),
                   const Divider(height: 8),
                   RowKV(tr('common.amount'), '${fmtSats(_sats.toInt())} sats'),
                   if (_quote != null) ...[
@@ -656,7 +661,7 @@ class _SendSheetState extends State<SendSheet> {
               ),
               const SizedBox(height: 20),
               Text(_result, textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: _ok ? C.primaryLight : C.warn)),
-              if (_unconfirmed && _detail.isNotEmpty)
+              if (_detail.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: Text(_detail, textAlign: TextAlign.center, style: const TextStyle(color: C.muted, fontSize: 12)),
@@ -678,4 +683,22 @@ class _Err extends StatelessWidget {
     padding: const EdgeInsets.only(top: 12),
     child: Text(text, style: const TextStyle(color: C.warn, fontSize: 13)),
   );
+}
+
+/// A refusal before anything went out is a plain failure on the FIRST attempt. On a resumed one it only proves that THIS call did not
+/// start: the earlier attempt under the same key may have gone out, and then its leaves are gone, so the retry fails with
+/// "insufficient funds". That outcome is unknown, never "nothing was sent".
+Object onchainRefusal(Object e, {required bool resumed}) => resumed ? UnconfirmedSend('$e') : e;
+
+/// What the user reads when a send throws, and the technical text kept small beneath it. Spark's "insufficient funds" is the
+/// leaf reservation refusing the amount (a recent receipt not released yet, or leaves held by another payment): it fails BEFORE
+/// anything is sent, so the message says so. Anything else is an unknown outcome: it never claims "nothing was sent".
+(String, String) sendFailure(Object e, {bool redeem = false}) {
+  final raw = '$e';
+  if (redeem) return (tr('send.redeemFailed'), raw); // money coming IN: the word "send" and "nothing was sent" do not apply
+  // EXACT strings of the SDK's own pre-send refusals, never a substring: the provider's text is passed through word for word, and a
+  // provider failure after the funds are locked leaves the send to be finished by the next sync.
+  final noFunds = e is breez.SdkError_InsufficientFunds ||
+      (e is breez.SdkError_SparkError && (e.field0 == 'Tree service error: insufficient funds' || e.field0 == 'Service error: insufficient funds'));
+  return (tr(noFunds ? 'send.failNoFunds' : 'send.failGeneric'), raw);
 }

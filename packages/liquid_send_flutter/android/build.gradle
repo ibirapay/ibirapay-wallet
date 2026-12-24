@@ -1,0 +1,54 @@
+// Pure FFI plugin: no Kotlin/Java code, cargokit builds the Rust cdylib into the APK
+// (the shape the Spark SDK plugin proved on this toolchain, minus its passkey classes).
+group 'com.ibirapay.liquid_send_flutter'
+version '0.1.0'
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.4.0'
+    }
+}
+
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: 'com.android.library'
+
+android {
+    if (project.android.hasProperty("namespace")) {
+        namespace 'com.ibirapay.liquid_send_flutter'
+    }
+
+    compileSdkVersion 34
+
+    // Use the NDK version declared in the app's android/app/build.gradle.
+    ndkVersion android.ndkVersion
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        minSdkVersion 23
+    }
+}
+
+apply from: "../cargokit/gradle/plugin.gradle"
+cargokit {
+    // The crate lives with the app it serves (the money path stays in one repo, one review).
+    // THREE levels up: cargokit resolves this relative to android/ (plugin.gradle:64 uses
+    // buildscript.sourceFile.parent), so ../../ would point at packages/rust/... and fail EVERY
+    // APK build. Proven by actually running the cargokit build tool against this layout.
+    manifestDir = "../../../rust/liquid-send"
+    libname = "liquid_send"
+}

@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.1.1+101
+version: 1.2.8+153
 
 environment:
   sdk: ^3.13.4
@@ -39,9 +39,19 @@ dependencies:
       url: https://github.com/ibirapay/spark-sdk.git
       ref: d2ca7cfc6a8efbd15328b05c3fb617e0f7e781ef
       path: packages/flutter
+  # The wallet's own Rust money path (docs/LIQUID-SEND.md §6): a path dependency because the
+  # crate lives in this repo, next to the Dart that feeds it — one review, one merge.
+  liquid_send_flutter:
+    path: packages/liquid_send_flutter
   cryptography: ^2.9.0
   flutter_secure_storage: ^11.2.0
   path_provider: ^2.1.6
+  # 2.3.1 of this plugin pulls package:jni, whose ffiPlugin registration makes
+  # flutter build bundle libdartjni.so/.dll (NEEDED libjvm.so) into the desktop
+  # installers, dead weight nothing loads and our .deb packaging honestly refuses.
+  # 2.2.x is the same platform-channel implementation without the jni dependency;
+  # a named dep (not an override) so a future incompatible path_provider fails resolution.
+  path_provider_android: 2.2.23
   pointycastle: ^4.0.0
   qr_flutter: ^4.1.0
   camera: ^0.12.2
@@ -63,6 +73,7 @@ dev_dependencies:
 # following page: https://dart.dev/tools/pub/pubspec
 
 # The following section is specific to Flutter packages.
+
 flutter:
 
   # The following line ensures that the Material Icons font is

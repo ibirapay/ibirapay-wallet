@@ -13,6 +13,7 @@ import 'evm_tx.dart';
 import 'i18n.dart';
 import 'pending_sends.dart';
 import 'sol_tx.dart';
+import 'stable_history.dart';
 import 'wallet_seed.dart';
 
 enum Net { polygon, solana }
@@ -195,8 +196,11 @@ BigInt _hb(Object? v) {
 
 class StableSender {
   /// [store] is required on purpose: a default would let a send go out without being remembered.
-  StableSender({required this.store, RpcFn? call, this.pollEvery = const Duration(seconds: 2), this.maxWait = const Duration(seconds: 90)}) : _rpc = call ?? rpc;
+  /// [history] is the app's stablecoin history (optional: tests run without it) — a row that cannot be written
+  /// never stops a send; the pending store is the money-critical record, this is only the memory of it.
+  StableSender({required this.store, this.history, RpcFn? call, this.pollEvery = const Duration(seconds: 2), this.maxWait = const Duration(seconds: 90)}) : _rpc = call ?? rpc;
   final PendingStore store;
+  final StableHistory? history;
   final RpcFn _rpc;
   final Duration pollEvery;
   final Duration maxWait;
@@ -267,6 +271,31 @@ class StableSender {
     if (!await _stored(() => store.putIfNoneOpen(q.token.net.name, rec))) {
       throw SendError(tr('st.openSend', {'net': q.token.netName}));
     }
+    await _recorded(rec, Result.pending); // the history row exists from the moment the send does
+  }
+
+  /// The history row of [rec] at [result], best-effort: a row that cannot be written is swallowed, never thrown at a
+  /// send. Repeated calls with the same id are fine — the file's last line per id wins.
+  Future<void> _recorded(PendingSend rec, Result result) async {
+    final h = history;
+    if (h == null) return;
+    try {
+      await h.appendTx(
+        StableTx.fromSend(
+          id: rec.id,
+          net: rec.net,
+          symbol: rec.symbol,
+          amount: rec.amount,
+          to: rec.to,
+          createdMs: rec.createdMs,
+          status: switch (result) {
+            Result.confirmed => 'confirmed',
+            Result.reverted || Result.notSent => 'returned',
+            Result.pending => 'pending',
+          },
+        ),
+      );
+    } catch (_) {}
   }
 
   PendingSend _record(Quote q, String id, {int? nonce, int? lastValid, BigInt? tip, BigInt? maxFee}) => PendingSend(
@@ -285,17 +314,21 @@ class StableSender {
 
   /// Broadcasts and follows an already-recorded send through [run]. A refusal before broadcasting clears the record; anything
   /// unexpected AFTER signing is "unknown", never "not sent"; a certain outcome clears the record, an uncertain one keeps it.
-  Future<Outcome> _finish(String id, String explorer, Future<Outcome> Function() run) async {
+  Future<Outcome> _finish(PendingSend rec, String explorer, Future<Outcome> Function() run) async {
     Outcome out;
     try {
       out = await run();
     } on SendError {
-      await _forget(id);
+      await _forget(rec.id);
+      await _recorded(rec, Result.notSent); // refused before delivery: it never left
       rethrow;
     } catch (_) {
-      out = Outcome(Result.pending, id, explorer);
+      out = Outcome(Result.pending, rec.id, explorer);
     }
-    if (out.result != Result.pending) await _forget(id);
+    if (out.result != Result.pending) {
+      await _forget(rec.id);
+      await _recorded(rec, out.result);
+    }
     return out;
   }
 
@@ -378,8 +411,9 @@ class StableSender {
     }
     final explorer = 'https://polygonscan.com/tx/${signed.hashHex}';
     // remembered BEFORE it can be on the network: if the app dies from here on, the next start still knows about it
-    await _reserve(q, _record(q, signed.hashHex, nonce: nonce, tip: plan.tip, maxFee: plan.maxFee));
-    return _finish(signed.hashHex, explorer, () => _broadcastPolygon(signed, explorer));
+    final rec = _record(q, signed.hashHex, nonce: nonce, tip: plan.tip, maxFee: plan.maxFee);
+    await _reserve(q, rec);
+    return _finish(rec, explorer, () => _broadcastPolygon(signed, explorer));
   }
 
   /// A refusal that talks about the nonce ("already known", "nonce too low", "underpriced") is the one case where the
@@ -603,8 +637,9 @@ class StableSender {
     final id = signed.id;
     final explorer = 'https://solscan.io/tx/$id';
     // remembered BEFORE it can be on the network: if the app dies from here on, the next start still knows about it
-    await _reserve(q, _record(q, id, lastValid: bh.lastValid));
-    return _finish(id, explorer, () => _broadcastSolana(signed, bh.lastValid, explorer));
+    final rec = _record(q, id, lastValid: bh.lastValid);
+    await _reserve(q, rec);
+    return _finish(rec, explorer, () => _broadcastSolana(signed, bh.lastValid, explorer));
   }
 
   static final _solTaken = RegExp(r'already (been )?processed|AlreadyProcessed', caseSensitive: false);
@@ -680,7 +715,9 @@ class StableSender {
   /// still unknown. Never guesses: "not sent" needs every node to say unknown AND proof the transaction can no longer land.
   Future<Outcome?> reconcile(PendingSend r) async {
     try {
-      return r.net == Net.polygon.name ? await _reconcilePolygon(r) : await _reconcileSolana(r);
+      final o = r.net == Net.polygon.name ? await _reconcilePolygon(r) : await _reconcileSolana(r);
+      if (o != null) await _recorded(r, o.result); // every settle path goes through here: the history row follows
+      return o;
     } catch (_) {
       return null; // cannot tell now; it stays open
     }
@@ -781,8 +818,9 @@ class StableSender {
   /// chain does settle it just now, that outcome is returned instead and nothing is discarded on trust.
   Future<Outcome?> discardStale(PendingSend r) async {
     if (!isStale(r)) throw SendError(tr('st.recentSend'));
-    final settled = await reconcile(r);
+    final settled = await reconcile(r); // writes the row itself if the chain settled it just now
     await _stored(() => store.remove(r.id));
+    if (settled == null) await _recorded(r, Result.notSent); // cleared on the user's word: it never landed
     return settled;
   }
 }

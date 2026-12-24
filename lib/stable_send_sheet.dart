@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'chain_balances.dart';
-import 'send_sheet.dart' show ScanPage;
+import 'send_sheet.dart' show ScanPage, scanAvailable;
 import 'i18n.dart';
 import 'stable_send.dart';
 import 'theme.dart';
@@ -194,8 +194,10 @@ class _StableSendSheetState extends State<StableSendSheet> {
         Row(
           children: [
             Expanded(child: OutlineButton(label: tr('common.paste'), icon: Icons.content_paste, onPressed: _paste)),
-            const SizedBox(width: 10),
-            Expanded(child: OutlineButton(label: tr('common.scan'), icon: Icons.qr_code_scanner, onPressed: _scan)),
+            if (scanAvailable) ...[
+              const SizedBox(width: 10),
+              Expanded(child: OutlineButton(label: tr('common.scan'), icon: Icons.qr_code_scanner, onPressed: _scan)),
+            ],
           ],
         ),
         const SizedBox(height: 14),

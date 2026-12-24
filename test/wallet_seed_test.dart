@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wallet/base58.dart';
 import 'package:wallet/bip39_words.dart';
+import 'package:wallet/blech32.dart';
 import 'package:wallet/wallet_seed.dart';
 import 'package:pointycastle/export.dart';
 
@@ -94,4 +96,87 @@ void main() {
     expect(hex(a), isNot(hex(seed.sublist(0, 32))));
     expect(hex(slip10Ed25519(seed, const [44, 501, 0, 0])), isNot(hex(a)));
   });
+
+  test("the Spark identity is m/8797555'/1'/0' of the Spark entropy (mainnet account 1; regtest uses 0')", () {
+    // The key the integrator registry (POST /spark/api/carteiras) and the integrator gate session are keyed on.
+    // Measured 27/11 with the fork's own spark::signer::identity_public_key (ibirapay/spark-sdk d2ca7cfc,
+    // Network::Mainnet, account None) and with an independent stdlib-Python BIP32; both gave these bytes.
+    final entropy = sparkEntropy(mnemonicToSeed([...List.filled(11, 'abandon'), 'about']));
+    String identity(int account) =>
+        hex(base58Decode(bip32Xpub(entropy, [0x80000000 | 8797555, 0x80000000 | account, 0x80000000])).sublist(45, 78));
+    expect(identity(1), '03bb7439204df381a724d05982944b3b6a95633103386601c62ebbaa27bb9a34b4');
+    expect(identity(0), '02e0895dd4f86950cad2947c2ecb91e4d5974847dfd8bf40453a5b012d5e522873');
+  });
+
+  test("the Liquid address is m/84'/1776'/0'/0/0 blinded with the SLIP-0077 key of the script", () {
+    // The SAME vector the till tests (pdv test/wallet_seed_test.dart), so till and wallet are proven to derive one
+    // string. Proven externally, not just self-consistent: elementsd (Elements Core 23.3.4, liquidv1) ACCEPTED this
+    // address's blinding secret via importblindingkey (a random key is refused with -5). The spec is
+    // docs/LIQUID-ADDRESS.md in the till's repo: same 12 words, same path, blinder = SLIP-0077 key of the script
+    // (owner 2026-11-20) — the spending key never moves money alone here, a viewer can be given just the blinder.
+    final seed = mnemonicToSeed([...List.filled(11, 'abandon'), 'about']);
+    try {
+      expect(
+        liquidAddress(seed),
+        'lq1qqvxk052kf3qtkxmrakx50a9gc3smqad2ync54hzntjt980kfej9kkfe0247rp5h4yzmdftsahhw64uy8pzfe7cpg4fgykm7cv',
+      );
+    } finally {
+      wipe(seed);
+    }
+  });
+
+  test("the plan's script_pubkey and private_key are the wallet's own, and they agree (lab probe_appkey.py)", () {
+    // The plan (§6) pays inputs to a script and signs with a WIF; if those two disagreed the node would
+    // reject every send, and if the script disagreed with the RECEIVING address the coins would be sent to
+    // a script we cannot spend. Proven three ways here and once by consensus in the lab: the pinned WIF
+    // string below spent this exact script on an Elements node, which mined it and paid the recipient.
+    final seed = mnemonicToSeed([...List.filled(11, 'abandon'), 'about']);
+    try {
+      final script = liquidScriptPubKeyHex(seed);
+      final (decoded, why) = blech32Decode(liquidAddress(seed), hrp: 'lq');
+      expect(why, isNull);
+      expect(script, '0014${hex(decoded!.program)}'); // the plan signs for the proven address, byte for byte
+
+      final wif = liquidPrivateKeyWif(seed);
+      // golden: this exact string is the one probe_appkey.py spent on the node (0x80 = Liquid v1's WIF
+      // prefix, 0x01 = compressed, the form P2WPKH commits to).
+      expect(wif, 'L4vw68DDXYCW6Uhku3yfTAE9eB2NkUfqr4Ada5nzh4buAx6Lk8Qw');
+      final raw = _base58Check(wif);
+      expect(raw.length, 38);
+      expect(raw[0], 0x80);
+      expect(raw[33], 0x01);
+      final point = (ECCurve_secp256k1().G * _bytesToBig(raw.sublist(1, 33)))!;
+      expect(hex(RIPEMD160Digest().process(SHA256Digest().process(point.getEncoded(true)))),
+          hex(decoded.program)); // the WIF's key IS the script's key
+    } finally {
+      wipe(seed);
+    }
+  });
 }
+
+final _b58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+
+/// Decode + verify the base58Check of a WIF (the test checks the checksum itself, not trusting the encoder).
+Uint8List _base58Check(String encoded) {
+  var value = BigInt.zero;
+  for (final r in encoded.runes) {
+    final d = _b58.indexOf(String.fromCharCode(r));
+    if (d < 0) throw FormatException('base58');
+    value = value * BigInt.from(58) + BigInt.from(d);
+  }
+  final bytes = <int>[];
+  while (value > BigInt.zero) {
+    bytes.insert(0, (value & BigInt.from(0xff)).toInt());
+    value >>= 8;
+  }
+  for (final ch in encoded.runes) {
+    if (ch != 0x31) break;
+    bytes.insert(0, 0);
+  }
+  final body = bytes.sublist(0, bytes.length - 4);
+  final sum = SHA256Digest().process(SHA256Digest().process(Uint8List.fromList(body)));
+  if (bytes.sublist(bytes.length - 4).join() != sum.sublist(0, 4).join()) throw FormatException('checksum');
+  return Uint8List.fromList(bytes);
+}
+
+BigInt _bytesToBig(List<int> b) => BigInt.parse(hex(Uint8List.fromList(b)), radix: 16);

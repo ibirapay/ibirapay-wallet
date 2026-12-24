@@ -1,0 +1,22 @@
+name: liquid_send_flutter
+description: >-
+  FFI bindings for the wallet's liquid-send crate (docs/LIQUID-SEND.md §6):
+  builds and signs confidential Liquid transactions in-process. cargokit, the
+  same integration path the Spark SDK uses.
+version: 0.1.0
+publish_to: 'none'
+
+environment:
+  sdk: '>=3.9.2 <4.0.0'
+  flutter: ">=3.35.3"
+
+dependencies:
+  ffi: ^2.1.4
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        ffiPlugin: true

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wallet/i18n.dart';
 import 'package:wallet/app_lock.dart';
 import 'package:wallet/main.dart';
 import 'package:wallet/pending_sends.dart';
@@ -23,7 +24,7 @@ class _App {
 
   Future<OpenedWallet> open(List<String> words) async {
     opened.add(words);
-    return OpenedWallet(wallet: const DerivedWallet(sparkCredential: 'c', polygon: '0xp', solana: 'sol'), words: words, sdk: Object());
+    return OpenedWallet(wallet: const DerivedWallet(sparkCredential: 'c', polygon: '0xp', solana: 'sol', liquid: 'lq1test'), words: words, sdk: Object());
   }
 
   Widget home(BuildContext c, OpenedWallet w, WalletOps o, AppLock l) => Column(
@@ -59,6 +60,24 @@ Future<void> typePin(WidgetTester t, String pin) async {
 }
 
 void main() {
+  for (final l in Lang.values) {
+    testWidgets('the welcome screen offers the privacy policy and still fits a small phone, in ${l.label}', (t) async {
+      final a = _App();
+      await a.start(t);
+      setLang(l);
+      addTearDown(() => setLang(Lang.pt));
+      t.view.physicalSize = const Size(360, 640);
+      t.view.padding = const FakeViewPadding(top: 40, bottom: 48); // status and navigation bars
+      t.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pump();
+      expect(t.takeException(), isNull, reason: 'nothing overflows with a large font');
+      await t.ensureVisible(find.text(tr('privacy.link')));
+      await t.pump();
+      expect(find.text(tr('privacy.link')).hitTestable(), findsOneWidget);
+    });
+  }
+
   testWidgets('fresh install: welcome, create, set a PIN (typed twice), then the home', (t) async {
     final a = _App();
     await a.start(t);

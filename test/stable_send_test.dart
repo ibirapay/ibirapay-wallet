@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:wallet/chain_balances.dart';
 import 'package:wallet/evm_tx.dart';
 import 'package:wallet/pending_sends.dart';
 import 'package:wallet/sol_tx.dart';
+import 'package:wallet/stable_history.dart';
 import 'package:wallet/stable_send.dart';
 import 'package:wallet/wallet_seed.dart';
 
@@ -951,6 +953,71 @@ void main() {
       g.store.items.add(old);
       expect((await g.sender().discardStale(old))?.result, Result.confirmed);
       expect(g.store.items, isEmpty);
+    });
+  });
+
+  group('the history follows every send', () {
+    late Directory dir;
+    late StableHistory history;
+
+    setUp(() async {
+      dir = await Directory.systemTemp.createTemp('send_history');
+      history = StableHistory.dir(dir);
+    });
+    tearDown(() async {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    });
+
+    StableSender withHistory(Fake f) =>
+        StableSender(store: f.store, history: history, call: f.call, pollEvery: const Duration(milliseconds: 2), maxWait: const Duration(milliseconds: 40));
+
+    test('a send that confirms in submit leaves ONE row, confirmed, with the send\'s own fields', () async {
+      final f = Fake(poly(receipt: {'status': '0x1', 'blockNumber': '0x64'}));
+      final q = await _q(f);
+      expect((await withHistory(f).submit(q, _words)).result, Result.confirmed);
+      final rows = await history.txs();
+      expect(rows, hasLength(1), reason: 'the pending row and the settle row share the id: last wins');
+      expect(
+        rows.single,
+        isA<StableTx>()
+            .having((t) => t.dir, 'dir', 'out')
+            .having((t) => t.status, 'status', 'confirmed')
+            .having((t) => t.net, 'net', 'polygon')
+            .having((t) => t.symbol, 'symbol', 'USDT')
+            .having((t) => t.amount, 'amount', '1500000')
+            .having((t) => t.cp, 'cp', _bob),
+      );
+    });
+
+    test('a reverted send leaves the row returned', () async {
+      final f = Fake(poly(receipt: {'status': '0x0', 'blockNumber': '0x64'}));
+      expect((await withHistory(f).submit(await _q(f), _words)).result, Result.reverted);
+      expect((await history.txs()).single.status, 'returned');
+    });
+
+    test('a send still open at maxWait stays pending until a reconcile settles it', () async {
+      final on = poly(receipt: null);
+      Object? receipt;
+      on['eth_getTransactionReceipt'] = (_) => receipt;
+      final f = Fake(on);
+      final s = withHistory(f);
+      expect((await s.submit(await _q(f), _words)).result, Result.pending);
+      expect((await history.txs()).single.status, 'pending');
+      receipt = {'status': '0x1', 'blockNumber': '0x64'};
+      final rec = (await f.store.all()).single;
+      expect((await s.reconcile(rec))?.result, Result.confirmed);
+      expect((await history.txs()).single.status, 'confirmed');
+    });
+
+    test('a stale discard with nothing to vouch for leaves the row returned', () async {
+      final f = Fake(poly());
+      expect(await withHistory(f).discardStale(polyRecord(age: const Duration(hours: 6))), isNull);
+      expect((await history.txs()).single.status, 'returned');
+    });
+
+    test('a sender WITHOUT history sends exactly as before', () async {
+      final f = Fake(poly(receipt: {'status': '0x1', 'blockNumber': '0x64'}));
+      expect((await f.sender().submit(await _q(f), _words)).result, Result.confirmed);
     });
   });
 }

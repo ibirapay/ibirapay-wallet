@@ -150,9 +150,19 @@ class SparkWallet {
     if (!_initialised) {
       await breez.BreezSdkSparkLib.init();
       _initialised = true;
+      _logWarnings();
     }
     final dir = await sparkDataDir();
     return buildRelayFirst((json) => _build(credential, dir, json));
+  }
+
+  /// The SDK's own log, to logcat (readable over adb only): warnings and errors everywhere, plus the leaf-selection steps of the
+  /// tree service, which is what explains a "Tree service error: insufficient funds" next to a positive balance. Once per
+  /// process (the SDK allows one logger); a logger that cannot start never stops the wallet from opening.
+  static void _logWarnings() {
+    try {
+      breez.initLogging(logFilter: 'warn,spark::tree=debug,spark_wallet=info').listen((e) => debugPrint('spark[${e.level}] ${e.line}'), onError: (_) {});
+    } catch (_) {}
   }
 
   static Future<breez.BreezSdk> _build(String credential, String dir, String deploymentJson) {

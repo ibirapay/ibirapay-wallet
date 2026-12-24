@@ -4,6 +4,141 @@
 // Spanish says "billetera" (Latin American), not "cartera".
 const Map<String, (String, String, String)> strings = {
   'lang.title': ('Idioma', 'Language', 'Idioma'),
+  'pwd.enter': (
+    'Digite a senha',
+    'Enter your password',
+    'Introduce tu contraseña',
+  ),
+  'pwd.field': (
+    'Senha',
+    'Password',
+    'Contraseña',
+  ),
+  'pwd.show': (
+    'Mostrar a senha',
+    'Show the password',
+    'Mostrar la contraseña',
+  ),
+  'pwd.hide': (
+    'Esconder a senha',
+    'Hide the password',
+    'Ocultar la contraseña',
+  ),
+  'pwd.forgot': (
+    'Esqueci a senha',
+    'Forgot password',
+    'Olvidé la contraseña',
+  ),
+  'pwd.dead': (
+    'Senha bloqueada: foram {n} tentativas erradas. Use "Esqueci a senha" para apagar a carteira deste computador e restaurar com as 12 palavras.',
+    'Password locked: {n} wrong tries. Use "Forgot password" to erase the wallet on this computer and restore it with the 12 words.',
+    'Contraseña bloqueada: {n} intentos erróneos. Usa "Olvidé la contraseña" para borrar la billetera de este equipo y restaurarla con las 12 palabras.',
+  ),
+  'pwd.wrong1': (
+    'Senha errada. Mais 1 tentativa antes de esperar.',
+    'Wrong password. 1 more try before waiting.',
+    'Contraseña incorrecta. 1 intento más antes de esperar.',
+  ),
+  'pwd.wrongN': (
+    'Senha errada. Mais {n} tentativas antes de esperar.',
+    'Wrong password. {n} more tries before waiting.',
+    'Contraseña incorrecta. {n} intentos más antes de esperar.',
+  ),
+  'pwd.unreadable': (
+    'Não consegui ler a senha guardada neste computador.',
+    'Could not read the password saved on this computer.',
+    'No pude leer la contraseña guardada en este equipo.',
+  ),
+  'pwd.create': (
+    'Crie uma senha',
+    'Create a password',
+    'Crea una contraseña',
+  ),
+  'pwd.createWallet': (
+    'Crie uma senha para proteger a carteira',
+    'Create a password to protect the wallet',
+    'Crea una contraseña para proteger la billetera',
+  ),
+  'pwd.repeat': (
+    'Repita a senha',
+    'Repeat the password',
+    'Repite la contraseña',
+  ),
+  'pwd.mismatch': (
+    'As duas senhas são diferentes. Comece de novo.',
+    'The two passwords differ. Start again.',
+    'Las dos contraseñas son distintas. Empieza de nuevo.',
+  ),
+  'pwd.cannotSave': (
+    'Não consegui guardar a senha: {e}',
+    'Could not save the password: {e}',
+    'No pude guardar la contraseña: {e}',
+  ),
+  'pwd.length': (
+    'A senha precisa ter pelo menos {min} caracteres',
+    'The password needs at least {min} characters',
+    'La contraseña necesita al menos {min} caracteres',
+  ),
+  'pwd.guessable': (
+    'Senha fácil de adivinhar (palavra comum, sequência ou poucos caracteres diferentes). Use uma frase longa ou misture palavras ao acaso.',
+    'Too easy to guess (a common word, a sequence or few different characters). Use a long phrase or mix random words.',
+    'Demasiado fácil de adivinar (palabra común, secuencia o pocos caracteres distintos). Usa una frase larga o mezcla palabras al azar.',
+  ),
+  'pwd.weak': (
+    'Senha fraca',
+    'Weak password',
+    'Contraseña débil',
+  ),
+  'pwd.fair': (
+    'Senha razoável',
+    'Fair password',
+    'Contraseña aceptable',
+  ),
+  'pwd.strong': (
+    'Senha forte',
+    'Strong password',
+    'Contraseña fuerte',
+  ),
+  'pwd.createHint': (
+    'No mínimo {min} caracteres e difícil de adivinhar: 4 ou 5 palavras ao acaso servem. Ela cifra as 12 palavras neste computador e é pedida para abrir, enviar e ver as palavras.',
+    'At least {min} characters and hard to guess: 4 or 5 random words will do. It encrypts the 12 words on this computer and is asked to open, send and see the words.',
+    'Al menos {min} caracteres y difícil de adivinar: sirven 4 o 5 palabras al azar. Cifra las 12 palabras en este equipo y se pide para abrir, enviar y ver las palabras.',
+  ),
+  'pwd.warn': (
+    'Não há como recuperar a senha. Se você a esquecer, só as 12 palavras restauram a carteira: anote-as em Carteira, Mostrar as 12 palavras.',
+    'The password cannot be recovered. If you forget it, only the 12 words restore the wallet: write them down in Wallet, Show the 12 words.',
+    'La contraseña no se puede recuperar. Si la olvidas, solo las 12 palabras restauran la billetera: anótalas en Billetera, Mostrar las 12 palabras.',
+  ),
+  'pwd.repeatHint': (
+    'Digite a mesma senha de novo para confirmar.',
+    'Enter the same password again to confirm.',
+    'Introduce la misma contraseña de nuevo para confirmar.',
+  ),
+  'pwd.cannotOpen': (
+    'Não consegui abrir as palavras guardadas neste computador: {e}',
+    'Could not open the words saved on this computer: {e}',
+    'No pude abrir las palabras guardadas en este equipo: {e}',
+  ),
+  'pwd.home.confirmCancel': (
+    'Confirme a senha para cancelar o envio',
+    'Confirm your password to cancel the send',
+    'Confirma tu contraseña para cancelar el envío',
+  ),
+  'pwd.home.confirmSend': (
+    'Confirme a senha para enviar',
+    'Confirm your password to send',
+    'Confirma tu contraseña para enviar',
+  ),
+  'pwd.info.confirmWords': (
+    'Confirme a senha para ver as 12 palavras',
+    'Confirm your password to see the 12 words',
+    'Confirma tu contraseña para ver las 12 palabras',
+  ),
+  'pwd.info.confirmDelete': (
+    'Confirme a senha para apagar a carteira',
+    'Confirm your password to delete the wallet',
+    'Confirma tu contraseña para borrar la billetera',
+  ),
   'pin.enter': (
     'Digite o PIN',
     'Enter your PIN',
@@ -284,6 +419,11 @@ const Map<String, (String, String, String)> strings = {
     'FAILED',
     'FALLÓ',
   ),
+  'tx.returned': (
+    'DEVOLVIDO',
+    'RETURNED',
+    'DEVUELTO',
+  ),
   'btn.send': (
     'Enviar',
     'Send',
@@ -323,6 +463,11 @@ const Map<String, (String, String, String)> strings = {
     'Não consegui bloquear capturas de tela, então as palavras não serão mostradas.',
     'Could not block screenshots, so the words will not be shown.',
     'No pude bloquear las capturas de pantalla, así que las palabras no se mostrarán.',
+  ),
+  'info.noCaptureBlock': (
+    'Este sistema não bloqueia captura de tela: feche gravadores e compartilhamento de tela antes de olhar as palavras.',
+    'This system cannot block screen capture: close screen recorders and screen sharing before you look at the words.',
+    'Este sistema no bloquea la captura de pantalla: cierra grabadores y el uso compartido de pantalla antes de mirar las palabras.',
   ),
   'info.copied': (
     'Copiado',
@@ -499,6 +644,11 @@ const Map<String, (String, String, String)> strings = {
     'Cancel',
     'Cancelar',
   ),
+  'privacy.link': (
+    'Política de privacidade',
+    'Privacy policy',
+    'Política de privacidad',
+  ),
   'common.close': (
     'Fechar',
     'Close',
@@ -623,6 +773,21 @@ const Map<String, (String, String, String)> strings = {
     'Processando',
     'Processing',
     'Procesando',
+  ),
+  'send.failNoFunds': (
+    'Não deu para separar esse valor agora. Um recebimento recente pode ainda estar sendo liberado. Nada foi enviado nesta tentativa. O valor mais a taxa também pode ser maior que o saldo disponível. Se você enviou algo há pouco, confira o histórico antes de tentar de novo.',
+    'Could not set that amount aside right now. A recent payment received may still be settling. Nothing was sent in this attempt. The amount plus the fee may also be more than the available balance. If you sent something a moment ago, check the history before trying again.',
+    'No se pudo reservar ese valor ahora. Un pago recibido hace poco puede estar liberándose todavía. No se envió nada en este intento. El valor más la tarifa también puede ser mayor que el saldo disponible. Si envió algo hace un momento, revise el historial antes de intentar de nuevo.',
+  ),
+  'send.redeemFailed': (
+    'Não foi possível resgatar o voucher agora. Confira o histórico antes de tentar de novo.',
+    'The voucher could not be redeemed right now. Check the history before trying again.',
+    'No se pudo canjear el voucher ahora. Revise el historial antes de intentar de nuevo.',
+  ),
+  'send.failGeneric': (
+    'Não foi possível concluir o envio. Confira o histórico antes de tentar de novo.',
+    'The send could not be completed. Check the history before trying again.',
+    'No se pudo completar el envío. Revise el historial antes de intentar de nuevo.',
   ),
   'send.failed': (
     'Falhou',
@@ -1218,6 +1383,254 @@ const Map<String, (String, String, String)> strings = {
     'Você paga a taxa em SOL',
     'You pay the fee in SOL',
     'Pagas la comisión en SOL',
+  ),
+  'ss.liquidOn': (
+    'DePix e L-BTC na Liquid',
+    'DePix and L-BTC on Liquid',
+    'DePix y L-BTC en Liquid',
+  ),
+  'ss.liquidAddress': (
+    'Endereço que recebe o Pix via DePix',
+    'Address that receives Pix via DePix',
+    'Dirección que recibe el Pix vía DePix',
+  ),
+  'ss.liquidReceiveTitle': (
+    'Receber na Liquid',
+    'Receive on Liquid',
+    'Recibir en Liquid',
+  ),
+  'ss.liquidOnly': (
+    'Envie somente DePix ou L-BTC pela rede Liquid. Tokens enviados por outra rede ficam perdidos. O mesmo endereço recebe os dois.',
+    'Send only DePix or L-BTC over the Liquid network. Tokens sent over another network are lost. The same address receives both.',
+    'Envía solo DePix o L-BTC por la red Liquid. Los tokens enviados por otra red se pierden. La misma dirección recibe ambos.',
+  ),
+  'liquid.lbtc': ('L-BTC', 'L-BTC', 'L-BTC'),
+  'liquid.depix': ('DePix', 'DePix', 'DePix'),
+  'liquid.fullLbtc': (
+    'Bitcoin na Liquid (L-BTC)',
+    'Bitcoin on Liquid (L-BTC)',
+    'Bitcoin en Liquid (L-BTC)',
+  ),
+  'liquid.fullDepix': ('DePix', 'DePix', 'DePix'),
+  'liquid.scanning': (
+    'buscando pagamentos…',
+    'looking for payments…',
+    'buscando pagos…',
+  ),
+  'liquid.stale': (
+    'Atualizado há {t}',
+    'Updated {t} ago',
+    'Actualizado hace {t}',
+  ),
+  'liquid.pending': (
+    '{amount} aguardando confirmação',
+    '{amount} awaiting confirmation',
+    '{amount} esperando confirmación',
+  ),
+  'liquid.pendingShort': (
+    'aguardando',
+    'awaiting',
+    'esperando',
+  ),
+  'liquid.noTx': (
+    'Nenhum pagamento na Liquid ainda.',
+    'No payments on Liquid yet.',
+    'Todavía no hay pagos en Liquid.',
+  ),
+  'liquid.send': (
+    'Enviar',
+    'Send',
+    'Enviar',
+  ),
+  'liquid.chainDisabled': (
+    'Liquid desativada nesta carteira pelo servidor ({code}).',
+    'Liquid is disabled for this wallet by the server ({code}).',
+    'Liquid está desactivada en esta billetera por el servidor ({code}).',
+  ),
+  'liquid.txHidden': (
+    '{n} tx não exibíveis (blinded a chave de terceiro)',
+    '{n} tx not shown (blinded to a third-party key)',
+    '{n} tx no mostrables (blinded a clave de terceros)',
+  ),
+  'liquid.txUnknown': (
+    'Histórico indisponível agora.',
+    'History unavailable right now.',
+    'Historial no disponible ahora.',
+  ),
+  'ls.title': (
+    'Enviar na Liquid',
+    'Send on Liquid',
+    'Enviar en Liquid',
+  ),
+  'ls.address': (
+    'Endereço Liquid (lq1…)',
+    'Liquid address (lq1…)',
+    'Dirección Liquid (lq1…)',
+  ),
+  'ls.feeDepix': (
+    'Pagando DePix, a taxa sai em L-BTC.',
+    'Paying DePix, the fee is spent in L-BTC.',
+    'Pagando DePix, la tarifa sale en L-BTC.',
+  ),
+  'ls.feeUpTo': (
+    'Taxe no máximo',
+    'Fee at most',
+    'Tarifa como máximo',
+  ),
+  'ls.totalUpTo': (
+    'Total no máximo',
+    'Total at most',
+    'Total como máximo',
+  ),
+  'ls.unresolvedTitle': (
+    'Ainda sem resposta da rede',
+    'Still no answer from the network',
+    'Aún sin respuesta de la red',
+  ),
+  'ls.unresolvedBody': (
+    'O envio está escrito e registrado; a carteira continua verificando e decidirá sozinha. Não é preciso enviar de novo.',
+    'The send is written and recorded; the wallet keeps verifying and will decide on its own. No need to send again.',
+    'El envío está escrito y registrado; la cartera sigue verificando y decidirá sola. No hace falta enviar de nuevo.',
+  ),
+  'ls.warn': (
+    'Confira o endereço: um envio na Liquid não volta.',
+    'Check the address: a Liquid send cannot be undone.',
+    'Confirme la dirección: un envío en Liquid no se deshace.',
+  ),
+  'ls.acceptedTitle': (
+    'Envio aceito pela rede',
+    'Send accepted by the network',
+    'Envío aceptado por la red',
+  ),
+  'ls.acceptedBody': (
+    'Aguardando duas confirmações. O acompanhamento continua na tela inicial.',
+    'Waiting for two confirmations. The follow-up continues on the home screen.',
+    'Esperando dos confirmaciones. El seguimiento continúa en la pantalla inicial.',
+  ),
+  'ls.refusedTitle': (
+    'Não foi possível enviar',
+    'Could not send',
+    'No fue posible enviar',
+  ),
+  'ls.refusedBody': (
+    'A rede recusou a transação e nada foi pago. Suas moedas seguem com você.',
+    'The network refused the transaction and nothing was paid. Your coins remain yours.',
+    'La red rechazó la transacción y no se pagó nada. Tus monedas siguen siendo tuyas.',
+  ),
+  'ls.gastaTitle': (
+    'Não foi pago: as moedas saíram no envio {id}',
+    'Not paid: the coins left in send {id}',
+    'No pagado: las monedas salieron en el envío {id}',
+  ),
+  'ls.gastaTitleNoId': (
+    'Não foi pago: as moedas saíram noutra transação',
+    'Not paid: the coins left in another transaction',
+    'No pagado: las monedas salieron en otra transacción',
+  ),
+  'ls.gastaBodyNoOwner': (
+    'Essas moedas foram gastas noutra transação — pode ter sido outra carteira com a sua seed. A decisão de pagar de novo é sempre sua.',
+    'Those coins were spent in another transaction — it may have been another wallet with your seed. The decision to pay again is always yours.',
+    'Esas monedas fueron gastadas en otra transacción — puede haber sido otra cartera con su semilla. La decisión de pagar de nuevo es siempre tuya.',
+  ),
+  'ls.retryLaterTitle': (
+    'Não foi possível verificar as moedas agora',
+    'The coins could not be verified right now',
+    'No fue posible verificar las monedas ahora',
+  ),
+  'ls.retryLaterBody': (
+    'Nada foi enviado. A carteira não conseguiu re-verificar o estado das moedas; tente de novo em instantes.',
+    'Nothing was sent. The wallet could not re-verify the state of the coins; try again shortly.',
+    'No se envió nada. La cartera no pudo re-verificar el estado de las monedas; inténtalo de nuevo en breve.',
+  ),
+  'ls.gastaBody': (
+    'Essas moedas já foram gastas por um envio nosso. A decisão de pagar de novo é sempre sua.',
+    'Those coins were already spent by one of our sends. The decision to pay again is always yours.',
+    'Esas monedas ya fueron gastadas por un envío nuestro. La decisión de pagar de nuevo es siempre tuya.',
+  ),
+  'ls.closedTitle': (
+    'Há um envio em verificação',
+    'A send is being verified',
+    'Hay un envío en verificación',
+  ),
+  'ls.closedBody': (
+    'Termine de verificar o envio anterior antes de enviar outro: as moedas reservadas dele não podem ser gastas duas vezes.',
+    'Finish verifying the previous send before making another: its reserved coins cannot be spent twice.',
+    'Termine de verificar el envío anterior antes de enviar otro: sus monedas reservadas no pueden gastarse dos veces.',
+  ),
+  'ls.buildBody': (
+    'A carteira não montou a transação: {e}',
+    'The wallet did not build the transaction: {e}',
+    'La cartera no armó la transacción: {e}',
+  ),
+  'ls.askTitle': (
+    'A rede não respondeu ao envio',
+    'The network did not answer the send',
+    'La red no respondió al envío',
+  ),
+  'ls.askBody': (
+    'A transação já está escrita e nada foi confirmado. Tentar enviar de novo?',
+    'The transaction is already written and nothing was confirmed. Try sending it again?',
+    'La transacción ya está escrita y nada se confirmó. ¿Intentar enviarla de nuevo?',
+  ),
+  'ls.addrBitcoin': (
+    'Este endereço é Bitcoin, não Liquid.',
+    'This address is Bitcoin, not Liquid.',
+    'Esta dirección es Bitcoin, no Liquid.',
+  ),
+  'ls.addrOtherNet': (
+    'Este endereço é de uma rede Liquid de testes, não da rede real.',
+    'This address is on a Liquid test network, not the real one.',
+    'Esta dirección es de una red Liquid de pruebas, no de la red real.',
+  ),
+  'ls.addrLegacy': (
+    'Endereço Liquid antigo (VJL…/Q…) não é aceito nesta versão.',
+    'Legacy Liquid addresses (VJL…/Q…) are not accepted in this version.',
+    'Direcciones Liquid antiguas (VJL…/Q…) no se aceptan en esta versión.',
+  ),
+  'ls.addrLightning': (
+    'Isto é uma fatura Lightning, não um endereço de envio.',
+    'This is a Lightning invoice, not a send address.',
+    'Esto es una factura Lightning, no una dirección de envío.',
+  ),
+  'ls.addrBad': (
+    'Não é um endereço Liquid (lq1…) válido.',
+    'Not a valid Liquid (lq1…) address.',
+    'No es una dirección Liquid (lq1…) válida.',
+  ),
+  'ls.uriOtherAsset': (
+    'Este QR pede outro ativo; escolha-o antes de continuar.',
+    'This QR asks for a different asset; choose it before continuing.',
+    'Este QR pide otro activo; elígelo antes de continuar.',
+  ),
+  'ls.gateDown': (
+    'Sem comunicação com a rede agora. Tente de novo em instantes.',
+    'No communication with the network right now. Try again shortly.',
+    'Sin comunicación con la red ahora. Inténtalo de nuevo en breve.',
+  ),
+  'ls.lowBalance': (
+    'Saldo insuficiente para esse valor.',
+    'Insufficient balance for that amount.',
+    'Saldo insuficiente para ese monto.',
+  ),
+  'ls.noFeeLbtc': (
+    'Sem L-BTC suficiente para a taxa. Todo envio na Liquid paga a taxa em L-BTC — envie um pouco de L-BTC para esta carteira.',
+    'Not enough L-BTC for the fee. Every Liquid send pays its fee in L-BTC — send a little L-BTC to this wallet.',
+    'No hay L-BTC suficiente para la tarifa. Todo envío en Liquid paga la tarifa en L-BTC — envíe un poco de L-BTC a esta cartera.',
+  ),
+  'ls.feeCap': (
+    'A taxa estimada passou do limite nosso; tente novamente mais tarde.',
+    'The estimated fee went over our cap; try again later.',
+    'La tarifa estimada superó nuestro límite; inténtalo más tarde.',
+  ),
+  'ls.tooManyCoins': (
+    'Moedas demais para caber num só envio; tente um valor menor.',
+    'Too many coins to fit in one send; try a smaller amount.',
+    'Demasiadas monedas para un solo envío; prueba un monto menor.',
+  ),
+  'ls.selectFail': (
+    'Não foi possível montar o envio agora.',
+    'The send could not be built right now.',
+    'No fue posible armar el envío ahora.',
   ),
   'pend.confirmed': (
     'Envio de {amount}: confirmado',
